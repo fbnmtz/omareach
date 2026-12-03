@@ -4,6 +4,7 @@
   "name": "OmaReach",
   "version": "0.1.0",
   "author": "fbnmtz",
+  "license": "MIT",
   "description": "Remote access manager for Omarchy",
   "kinds": ["bar-widget"],
   "entryPoints": {

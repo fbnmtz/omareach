@@ -2,6 +2,8 @@
 
 [Português (Brasil)](README.pt-BR.md)
 
+![OmaReach plugin preview](preview.png)
+
 **OmaReach** is an Omarchy shell bar widget plugin for managing remote access services on your PC. It provides a quick dashboard, service controls, autostart configuration, and live logs for common remote access tools.
 
 - **Plugin ID:** `omareach`
