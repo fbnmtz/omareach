@@ -25,6 +25,7 @@ BarWidget {
   property var services: [
     {
       id: "ssh",
+      icon: "󰢩",
       labelKey: "service.ssh",
       unit: "sshd.service",
       kind: "system",
@@ -34,6 +35,7 @@ BarWidget {
     },
     {
       id: "tailscale",
+      icon: "󰖂",
       labelKey: "service.tailscale",
       unit: "tailscaled.service",
       kind: "system",
@@ -44,6 +46,7 @@ BarWidget {
     },
     {
       id: "wayvnc",
+      icon: "󰢹",
       labelKey: "service.vnc",
       unit: "fgm-remotely-wayvnc.service",
       kind: "user-transient",
@@ -53,6 +56,7 @@ BarWidget {
     },
     {
       id: "rdp",
+      icon: "󰟀",
       labelKey: "service.rdp",
       unit: "xrdp.service",
       kind: "system",
@@ -62,6 +66,7 @@ BarWidget {
     },
     {
       id: "rustdesk",
+      icon: "󰍹",
       labelKey: "service.rustdesk",
       unit: "rustdesk.service",
       kind: "system-or-process",
@@ -348,8 +353,8 @@ BarWidget {
 
         Rectangle {
           width: parent.width
-          height: summaryRow.implicitHeight + Style.space(16)
-          radius: Style.space(8)
+          height: summaryRow.implicitHeight + Style.space(20)
+          radius: Style.space(10)
           color: Qt.alpha(Commons.Color.popups.text, 0.06)
           border.width: 1
           border.color: Qt.alpha(Commons.Color.popups.text, 0.08)
@@ -359,13 +364,27 @@ BarWidget {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.margins: Style.space(10)
-            spacing: Style.space(8)
+            anchors.margins: Style.space(12)
+            spacing: Style.space(10)
+
+            Item {
+              width: chartIcon.implicitWidth
+              height: summaryTextCol.implicitHeight
+              Text {
+                id: chartIcon
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: "󰄨"
+                color: Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: Style.font.subtitle
+              }
+            }
 
             Column {
               id: summaryTextCol
-              width: parent.width - chevronText.implicitWidth - Style.space(8)
-              spacing: Style.space(2)
+              width: parent.width - chartIcon.implicitWidth - chevronText.implicitWidth - Style.space(20)
+              spacing: Style.space(4)
 
               Text {
                 textFormat: Text.PlainText
@@ -382,6 +401,21 @@ BarWidget {
                 font.family: Style.font.family
                 font.pixelSize: Style.font.subtitle
                 font.bold: true
+              }
+
+              Rectangle {
+                width: parent.width
+                height: Style.space(4)
+                radius: Style.space(2)
+                color: Qt.alpha(Commons.Color.popups.text, 0.10)
+
+                Rectangle {
+                  width: root.services.length > 0 ? parent.width * (root.activeCount / root.services.length) : 0
+                  height: parent.height
+                  radius: parent.radius
+                  color: Commons.Color.popups.text
+                  opacity: 0.85
+                }
               }
             }
 
@@ -431,21 +465,23 @@ BarWidget {
               spacing: Style.space(10)
 
               Item {
-                width: Style.space(8)
+                width: svcIcon.implicitWidth
                 height: dashTextCol.implicitHeight
-                Rectangle {
-                  width: Style.space(8)
-                  height: Style.space(8)
-                  radius: Style.space(4)
+                Text {
+                  id: svcIcon
                   anchors.centerIn: parent
-                  color: svcActive ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.25)
+                  textFormat: Text.PlainText
+                  text: modelData.icon || "󰒍"
+                  color: svcActive ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.45)
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.body
                 }
               }
 
               Column {
                 id: dashTextCol
-                width: parent.width - Style.space(18) - dashAction.implicitWidth
-                spacing: Style.space(1)
+                width: parent.width - svcIcon.implicitWidth - dashAction.implicitWidth - Style.space(20)
+                spacing: Style.space(2)
 
                 Text {
                   textFormat: Text.PlainText
@@ -510,7 +546,7 @@ BarWidget {
           delegate: Column {
             required property var modelData
             width: contentColumn.width
-            spacing: Style.space(2)
+            spacing: Style.space(4)
 
             property var st: root.serviceState(modelData.id)
             property bool installed: st.installed
@@ -521,13 +557,22 @@ BarWidget {
               spacing: Style.space(8)
 
               Text {
+                id: cfgIcon
+                textFormat: Text.PlainText
+                text: modelData.icon || "󰒍"
+                color: svcActive ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.55)
+                font.family: Style.font.family
+                font.pixelSize: Style.font.body
+              }
+
+              Text {
                 textFormat: Text.PlainText
                 text: strings.t(modelData.labelKey)
                 color: Commons.Color.popups.text
                 font.family: Style.font.family
                 font.pixelSize: Style.font.body
                 font.bold: true
-                width: parent.width - cfgStatus.implicitWidth - Style.space(8)
+                width: parent.width - cfgIcon.implicitWidth - cfgStatus.implicitWidth - Style.space(16)
                 elide: Text.ElideRight
               }
 
@@ -619,6 +664,12 @@ BarWidget {
                   onClicked: root.runDetached(modelData.openCmd)
                 }
               }
+            }
+
+            Rectangle {
+              width: parent.width
+              height: 1
+              color: Qt.alpha(Commons.Color.popups.text, 0.08)
             }
           }
         }
