@@ -16,7 +16,7 @@ Scripts de instalação e configuração para cada serviço suportado pelo plugi
 - `vnc-config.sh` - cria/edita `~/.config/wayvnc/config` (default localhost:5900)
 
 ## RDP (xrdp, experimental no Hyprland/Wayland)
-- `rdp-install.sh` - instala xrdp
+- `rdp-install.sh` - instala xrdp via AUR (`omarchy pkg aur add xrdp`)
 - `rdp-config.sh` - mostra caveat e abre `/etc/xrdp/xrdp.ini` se existir
 
 ## RustDesk

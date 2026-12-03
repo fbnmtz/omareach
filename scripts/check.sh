@@ -45,6 +45,13 @@ svc_wayvnc() {
     disabled|masked|transient|"") enabled=disabled ;;
     *) enabled=unknown ;;
   esac
+  if [[ "$enabled" != "enabled" ]]; then
+    e=$(systemctl --user is-enabled fgm-remotely-wayvnc 2>/dev/null || true)
+    case "$e" in
+      enabled|static|indirect|generated|alias) enabled=enabled ;;
+      disabled|masked|transient|"") [[ "$enabled" == "unknown" ]] && enabled=disabled ;;
+    esac
+  fi
   if systemctl --user is-active wayvnc >/dev/null 2>&1 || systemctl --user is-active fgm-remotely-wayvnc >/dev/null 2>&1; then
     active=active
   fi
