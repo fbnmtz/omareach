@@ -12,6 +12,10 @@ BarWidget {
   implicitHeight: button.implicitHeight
 
   property bool popupOpen: false
+  property int currentTab: 0
+  property string logServiceId: "ssh"
+  property string logText: ""
+  property bool logLoading: false
   property int activeCount: 0
   property bool checking: false
   property var statusMap: ({})
@@ -34,6 +38,7 @@ BarWidget {
       kind: "system",
       noteKey: "",
       installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "install", "service", "tailscale"],
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/fgm.remotely/scripts/tailscale-config.sh"],
       openCmd: ["xdg-open", "https://login.tailscale.com/admin/machines"]
     },
     {
@@ -43,7 +48,7 @@ BarWidget {
       kind: "user-transient",
       noteKey: "note.vnc",
       installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "pkg", "add", "wayvnc"],
-      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/fgm.remotely/vnc-config.sh"]
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/fgm.remotely/scripts/vnc-config.sh"]
     },
     {
       id: "rdp",
@@ -51,7 +56,8 @@ BarWidget {
       unit: "xrdp.service",
       kind: "system",
       noteKey: "note.rdp",
-      installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "pkg", "add", "xrdp"]
+      installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "pkg", "add", "xrdp"],
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/fgm.remotely/scripts/rdp-config.sh"]
     },
     {
       id: "rustdesk",
@@ -60,6 +66,7 @@ BarWidget {
       kind: "system-or-process",
       noteKey: "note.rustdesk",
       installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "pkg", "add", "rustdesk"],
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/fgm.remotely/scripts/rustdesk-config.sh"],
       openCmd: ["bash", "-lc", "command -v rustdesk >/dev/null && rustdesk >/dev/null 2>&1 &"]
     }
   ]
@@ -125,7 +132,7 @@ BarWidget {
       if (st.active === "active") {
         runDetached(["bash", "-lc", "systemctl --user stop fgm-remotely-wayvnc >/dev/null 2>&1 || pkill -x wayvnc || true"])
       } else {
-        runDetached(["bash", "-lc", "systemd-run --user --unit=fgm-remotely-wayvnc --collect --quiet wayvnc >/dev/null 2>&1 &"])
+        runDetached(["bash", "-lc", "mkdir -p ~/.config/wayvnc && [ -f ~/.config/wayvnc/config ] || printf 'address=127.0.0.1\\nport=5900\\nenable_auth=false\\n' > ~/.config/wayvnc/config; systemd-run --user --unit=fgm-remotely-wayvnc --collect --quiet wayvnc >/dev/null 2>&1 &"])
       }
       root.refreshLater()
       return
@@ -212,13 +219,13 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(360))
-    contentHeight: popup.fittedContentHeight(column.implicitHeight)
+    contentWidth: popup.fittedContentWidth(Style.space(420))
+    contentHeight: popup.fittedContentHeight(contentColumn.implicitHeight)
 
     Column {
-      id: column
+      id: contentColumn
       width: parent.width
-      spacing: Style.space(10)
+      spacing: Style.space(12)
 
       Row {
         width: parent.width
@@ -250,121 +257,288 @@ BarWidget {
         }
       }
 
-      Repeater {
-        model: root.services
-        delegate: Column {
-          required property var modelData
-          width: column.width
-          spacing: Style.space(2)
+      Row {
+        spacing: Style.space(16)
 
-          property var st: root.serviceState(modelData.id)
-          property bool installed: st.installed
-          property bool svcActive: st.active === "active"
+        Text {
+          textFormat: Text.PlainText
+          text: strings.t("tab.dashboard")
+          color: root.currentTab === 0 ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.55)
+          font.family: Style.font.family
+          font.pixelSize: Style.font.bodySmall
+          font.bold: root.currentTab === 0
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.currentTab = 0
+          }
+        }
 
-          Row {
-            width: parent.width
-            spacing: Style.space(8)
+        Text {
+          textFormat: Text.PlainText
+          text: strings.t("tab.config")
+          color: root.currentTab === 1 ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.55)
+          font.family: Style.font.family
+          font.pixelSize: Style.font.bodySmall
+          font.bold: root.currentTab === 1
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.currentTab = 1
+          }
+        }
+      }
+
+      Column {
+        visible: root.currentTab === 0
+        width: parent.width
+        spacing: Style.space(10)
+
+        Rectangle {
+          width: parent.width
+          height: summaryCol.implicitHeight + Style.space(16)
+          radius: Style.space(8)
+          color: Qt.alpha(Commons.Color.popups.text, 0.06)
+          border.width: 1
+          border.color: Qt.alpha(Commons.Color.popups.text, 0.08)
+
+          Column {
+            id: summaryCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.margins: Style.space(10)
+            spacing: Style.space(2)
 
             Text {
               textFormat: Text.PlainText
-              text: strings.t(modelData.labelKey)
+              text: strings.t("summary")
+              color: Qt.alpha(Commons.Color.popups.text, 0.65)
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall
+            }
+
+            Text {
+              textFormat: Text.PlainText
+              text: root.activeCount > 0 ? String(root.activeCount) + " / " + String(root.services.length) : strings.t("noActive")
               color: Commons.Color.popups.text
               font.family: Style.font.family
-              font.pixelSize: Style.font.body
+              font.pixelSize: Style.font.subtitle
               font.bold: true
-              width: parent.width - statusLabel.implicitWidth - Style.space(8)
-              elide: Text.ElideRight
-            }
-
-            Text {
-              id: statusLabel
-              textFormat: Text.PlainText
-              text: root.statusText(modelData)
-              color: svcActive ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.65)
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
             }
           }
+        }
 
-          Text {
-            visible: modelData.noteKey !== ""
-            textFormat: Text.PlainText
-            text: modelData.noteKey !== "" ? strings.t(modelData.noteKey) : ""
-            color: Qt.alpha(Commons.Color.popups.text, 0.65)
-            font.family: Style.font.family
-            font.pixelSize: Style.font.bodySmall
-            wrapMode: Text.WordWrap
-            width: parent.width
-          }
+        Repeater {
+          model: root.services
+          delegate: Rectangle {
+            required property var modelData
+            width: contentColumn.width
+            height: dashRow.implicitHeight + Style.space(12)
+            radius: Style.space(8)
+            color: Qt.alpha(Commons.Color.popups.text, svcActive ? 0.08 : 0.03)
+            border.width: 1
+            border.color: Qt.alpha(Commons.Color.popups.text, svcActive ? 0.12 : 0.06)
 
-          Row {
-            spacing: Style.space(12)
+            property var st: root.serviceState(modelData.id)
+            property bool svcActive: st.active === "active"
 
-            Text {
-              textFormat: Text.PlainText
-              text: root.serviceActionLabel(modelData)
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
-              opacity: (installed || modelData.installCmd) ? 1 : 0.4
+            Row {
+              id: dashRow
+              anchors.left: parent.left
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              anchors.margins: Style.space(10)
+              spacing: Style.space(10)
 
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                enabled: installed || !!modelData.installCmd
-                onClicked: {
-                  if (!installed && modelData.installCmd) {
-                    root.runDetached(modelData.installCmd)
-                  } else {
-                    root.toggleService(modelData)
+              Item {
+                width: Style.space(8)
+                height: dashTextCol.implicitHeight
+                Rectangle {
+                  width: Style.space(8)
+                  height: Style.space(8)
+                  radius: Style.space(4)
+                  anchors.centerIn: parent
+                  color: svcActive ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.25)
+                }
+              }
+
+              Column {
+                id: dashTextCol
+                width: parent.width - Style.space(18) - dashAction.implicitWidth
+                spacing: Style.space(1)
+
+                Text {
+                  textFormat: Text.PlainText
+                  text: strings.t(modelData.labelKey)
+                  color: Commons.Color.popups.text
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.body
+                  font.bold: true
+                  elide: Text.ElideRight
+                  width: parent.width
+                }
+
+                Text {
+                  textFormat: Text.PlainText
+                  text: root.statusText(modelData)
+                  color: Qt.alpha(Commons.Color.popups.text, 0.65)
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.bodySmall
+                  elide: Text.ElideRight
+                  width: parent.width
+                }
+              }
+
+              Item {
+                width: dashAction.implicitWidth
+                height: dashTextCol.implicitHeight
+
+                Text {
+                  id: dashAction
+                  anchors.centerIn: parent
+                  textFormat: Text.PlainText
+                  text: !st.installed ? strings.t("install") : (svcActive ? strings.t("stop") : strings.t("start"))
+                  color: Commons.Color.popups.text
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.bodySmall
+                  opacity: (!st.installed && !modelData.installCmd) ? 0.4 : 1
+
+                  MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    enabled: st.installed || !!modelData.installCmd
+                    onClicked: {
+                      if (!st.installed && modelData.installCmd) root.runDetached(modelData.installCmd)
+                      else root.toggleService(modelData)
+                      root.refreshLater()
+                    }
                   }
-                  root.refreshLater()
                 }
               }
             }
+          }
+        }
+      }
 
-            Text {
-              visible: !!modelData.setupCmd
-              textFormat: Text.PlainText
-              text: strings.t("setup")
-              color: Qt.alpha(Commons.Color.popups.text, 0.65)
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
+      Column {
+        visible: root.currentTab === 1
+        width: parent.width
+        spacing: Style.space(10)
 
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.runDetached(modelData.setupCmd)
+        Repeater {
+          model: root.services
+          delegate: Column {
+            required property var modelData
+            width: contentColumn.width
+            spacing: Style.space(2)
+
+            property var st: root.serviceState(modelData.id)
+            property bool installed: st.installed
+            property bool svcActive: st.active === "active"
+
+            Row {
+              width: parent.width
+              spacing: Style.space(8)
+
+              Text {
+                textFormat: Text.PlainText
+                text: strings.t(modelData.labelKey)
+                color: Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: Style.font.body
+                font.bold: true
+                width: parent.width - cfgStatus.implicitWidth - Style.space(8)
+                elide: Text.ElideRight
+              }
+
+              Text {
+                id: cfgStatus
+                textFormat: Text.PlainText
+                text: root.statusText(modelData)
+                color: svcActive ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.65)
+                font.family: Style.font.family
+                font.pixelSize: Style.font.bodySmall
               }
             }
 
             Text {
-              visible: !!modelData.removeCmd
+              visible: modelData.noteKey !== ""
               textFormat: Text.PlainText
-              text: strings.t("remove")
+              text: modelData.noteKey !== "" ? strings.t(modelData.noteKey) : ""
               color: Qt.alpha(Commons.Color.popups.text, 0.65)
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
-
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.runDetached(modelData.removeCmd)
-              }
+              wrapMode: Text.WordWrap
+              width: parent.width
             }
 
-            Text {
-              visible: !!modelData.openCmd && installed
-              textFormat: Text.PlainText
-              text: strings.t("open")
-              color: Qt.alpha(Commons.Color.popups.text, 0.65)
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
+            Row {
+              spacing: Style.space(12)
 
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.runDetached(modelData.openCmd)
+              Text {
+                textFormat: Text.PlainText
+                text: root.serviceActionLabel(modelData)
+                color: Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: Style.font.bodySmall
+                opacity: (installed || modelData.installCmd) ? 1 : 0.4
+
+                MouseArea {
+                  anchors.fill: parent
+                  cursorShape: Qt.PointingHandCursor
+                  enabled: installed || !!modelData.installCmd
+                  onClicked: {
+                    if (!installed && modelData.installCmd) root.runDetached(modelData.installCmd)
+                    else root.toggleService(modelData)
+                    root.refreshLater()
+                  }
+                }
+              }
+
+              Text {
+                visible: !!modelData.setupCmd
+                textFormat: Text.PlainText
+                text: strings.t("setup")
+                color: Qt.alpha(Commons.Color.popups.text, 0.65)
+                font.family: Style.font.family
+                font.pixelSize: Style.font.bodySmall
+
+                MouseArea {
+                  anchors.fill: parent
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: root.runDetached(modelData.setupCmd)
+                }
+              }
+
+              Text {
+                visible: !!modelData.removeCmd
+                textFormat: Text.PlainText
+                text: strings.t("remove")
+                color: Qt.alpha(Commons.Color.popups.text, 0.65)
+                font.family: Style.font.family
+                font.pixelSize: Style.font.bodySmall
+
+                MouseArea {
+                  anchors.fill: parent
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: root.runDetached(modelData.removeCmd)
+                }
+              }
+
+              Text {
+                visible: !!modelData.openCmd && installed
+                textFormat: Text.PlainText
+                text: strings.t("open")
+                color: Qt.alpha(Commons.Color.popups.text, 0.65)
+                font.family: Style.font.family
+                font.pixelSize: Style.font.bodySmall
+
+                MouseArea {
+                  anchors.fill: parent
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: root.runDetached(modelData.openCmd)
+                }
               }
             }
           }

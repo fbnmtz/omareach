@@ -1,6 +1,13 @@
 {
   "tooltip": "Acesso remoto",
   "title": "Acesso Remoto",
+  "tab.dashboard": "Painel",
+  "tab.config": "Serviços",
+  "tab.logs": "Logs",
+  "logs.empty": "Nenhum log disponível.",
+  "logs.loading": "Carregando logs...",
+  "summary": "Serviços ativos",
+  "noActive": "Nenhum serviço remoto ativo",
   "active": "Ativo",
   "inactive": "Inativo",
   "enabled": "Habilitado",

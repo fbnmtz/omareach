@@ -1,6 +1,13 @@
 {
   "tooltip": "Remote access",
   "title": "Remote Access",
+  "tab.dashboard": "Dashboard",
+  "tab.config": "Services",
+  "tab.logs": "Logs",
+  "logs.empty": "No logs available.",
+  "logs.loading": "Loading logs...",
+  "summary": "Active services",
+  "noActive": "No remote services active",
   "active": "Active",
   "inactive": "Inactive",
   "enabled": "Enabled",
