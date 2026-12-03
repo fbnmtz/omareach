@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "fgm.remotely",
+  "name": "Remotely",
+  "version": "0.1.0",
+  "author": "fgm",
+  "description": "Configure and manage remote access services",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Remotely",
+    "description": "Status and quick actions for remote access services",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
