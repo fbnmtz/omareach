@@ -1,13 +1,14 @@
-# Remotely
+# OmaReach
 
 [Português (Brasil)](README.pt-BR.md)
 
-**Remotely** is an Omarchy shell bar widget plugin for managing remote access services on your PC. It provides a quick dashboard, service controls, autostart configuration, and live logs for common remote access tools.
+**OmaReach** is an Omarchy shell bar widget plugin for managing remote access services on your PC. It provides a quick dashboard, service controls, autostart configuration, and live logs for common remote access tools.
 
-- **Plugin ID:** `fgm.remotely`
+- **Plugin ID:** `omareach`
 - **Kind:** `bar-widget`
 - **Category:** Tools
 - **Default section:** right
+- **Author:** [fbnmtz](https://github.com/fbnmtz)
 
 ## Features
 
@@ -46,15 +47,15 @@ omarchy plugin add https://github.com/<owner>/<repo>.git --enable
 Or manually:
 
 ```bash
-git clone https://github.com/<owner>/<repo>.git ~/.config/omarchy/plugins/fgm.remotely
+git clone https://github.com/<owner>/<repo>.git ~/.config/omarchy/plugins/omareach
 omarchy-shell shell rescanPlugins
-omarchy plugin enable fgm.remotely --section right
+omarchy plugin enable omareach --section right
 ```
 
 Validate the plugin:
 
 ```bash
-omarchy plugin validate ~/.config/omarchy/plugins/fgm.remotely
+omarchy plugin validate ~/.config/omarchy/plugins/omareach
 ```
 
 ## Uninstall
@@ -62,20 +63,20 @@ omarchy plugin validate ~/.config/omarchy/plugins/fgm.remotely
 Using Omarchy:
 
 ```bash
-omarchy plugin remove fgm.remotely
+omarchy plugin remove omareach
 ```
 
 Or disable it first, then remove:
 
 ```bash
-omarchy plugin disable fgm.remotely
-omarchy plugin remove fgm.remotely
+omarchy plugin disable omareach
+omarchy plugin remove omareach
 ```
 
 Manual removal:
 
 ```bash
-rm -rf ~/.config/omarchy/plugins/fgm.remotely
+rm -rf ~/.config/omarchy/plugins/omareach
 omarchy-shell shell reloadPlugins
 ```
 
@@ -88,7 +89,7 @@ omarchy-shell shell reloadPlugins
 - Add to bar manually if needed:
 
 ```bash
-omarchy bar put fgm.remotely --section right
+omarchy bar put omareach --section right
 ```
 
 Reload after local changes:
@@ -154,7 +155,7 @@ scripts/
 ## File Structure
 
 ```text
-fgm.remotely/
+omareach/
   manifest.json
   BarWidget.qml
   README.md
@@ -195,7 +196,7 @@ fgm.remotely/
 
 ## Troubleshooting
 
-- **Plugin not visible:** run `omarchy-shell shell reloadPlugins` and `omarchy bar put fgm.remotely --section right`.
+- **Plugin not visible:** run `omarchy-shell shell reloadPlugins` and `omarchy bar put omareach --section right`.
 - **No logs shown:** user may lack permission to read system journal entries; check `journalctl` permissions/groups.
 - **xrdp install fails:** ensure AUR is accessible (`yay`/AUR helper configured) and use `omarchy pkg aur add xrdp`.
 - **VNC not reachable remotely:** check `~/.config/wayvnc/config` bind address, firewall, and Tailscale/network route.
@@ -203,8 +204,8 @@ fgm.remotely/
 ## Development
 
 ```bash
-omarchy plugin validate ~/.config/omarchy/plugins/fgm.remotely
-omarchy agent look plugin ~/.config/omarchy/plugins/fgm.remotely
+omarchy plugin validate ~/.config/omarchy/plugins/omareach
+omarchy agent look plugin ~/.config/omarchy/plugins/omareach
 omarchy-shell shell reloadPlugins
 ```
 

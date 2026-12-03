@@ -46,13 +46,13 @@ svc_wayvnc() {
     *) enabled=unknown ;;
   esac
   if [[ "$enabled" != "enabled" ]]; then
-    e=$(systemctl --user is-enabled fgm-remotely-wayvnc 2>/dev/null || true)
+    e=$(systemctl --user is-enabled omareach-wayvnc 2>/dev/null || true)
     case "$e" in
       enabled|static|indirect|generated|alias) enabled=enabled ;;
       disabled|masked|transient|"") [[ "$enabled" == "unknown" ]] && enabled=disabled ;;
     esac
   fi
-  if systemctl --user is-active wayvnc >/dev/null 2>&1 || systemctl --user is-active fgm-remotely-wayvnc >/dev/null 2>&1; then
+  if systemctl --user is-active wayvnc >/dev/null 2>&1 || systemctl --user is-active omareach-wayvnc >/dev/null 2>&1; then
     active=active
   fi
   printf '{"id":"wayvnc","installed":%s,"enabled":"%s","active":"%s"}' "$installed" "$(json_escape "$enabled")" "$(json_escape "$active")"

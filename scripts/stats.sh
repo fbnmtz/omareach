@@ -103,7 +103,7 @@ tailscale_stats() {
 
 vnc_stats() {
   local raw active pid
-  raw=$(uptime_for_user fgm-remotely-wayvnc.service)
+  raw=$(uptime_for_user omareach-wayvnc.service)
   split_uptime "$raw"
   if [[ -z "$UPTIME_ELAPSED" ]]; then
     raw=$(uptime_for_user wayvnc.service)

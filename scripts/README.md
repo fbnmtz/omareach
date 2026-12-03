@@ -1,4 +1,4 @@
-# Scripts Remotely
+# Scripts OmaReach
 
 Scripts de instalação e configuração para cada serviço suportado pelo plugin.
 

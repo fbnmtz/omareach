@@ -7,7 +7,7 @@ import qs.Ui
 
 BarWidget {
   id: root
-  moduleName: "fgm.remotely"
+  moduleName: "omareach"
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
@@ -45,18 +45,18 @@ BarWidget {
       kind: "system",
       noteKey: "",
       installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "install", "service", "tailscale"],
-      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/fgm.remotely/scripts/tailscale-config.sh"],
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/omareach/scripts/tailscale-config.sh"],
       openCmd: ["xdg-open", "https://login.tailscale.com/admin/machines"]
     },
     {
       id: "wayvnc",
       icon: "󰢹",
       labelKey: "service.vnc",
-      unit: "fgm-remotely-wayvnc.service",
+      unit: "omareach-wayvnc.service",
       kind: "user-transient",
       noteKey: "note.vnc",
       installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "pkg", "add", "wayvnc"],
-      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/fgm.remotely/scripts/vnc-config.sh"]
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/omareach/scripts/vnc-config.sh"]
     },
     {
       id: "rdp",
@@ -66,7 +66,7 @@ BarWidget {
       kind: "system",
       noteKey: "note.rdp",
       installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "pkg", "aur", "add", "xrdp"],
-      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/fgm.remotely/scripts/rdp-config.sh"]
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/omareach/scripts/rdp-config.sh"]
     },
     {
       id: "rustdesk",
@@ -76,7 +76,7 @@ BarWidget {
       kind: "system-or-process",
       noteKey: "note.rustdesk",
       installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "pkg", "add", "rustdesk"],
-      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/fgm.remotely/scripts/rustdesk-config.sh"],
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/omareach/scripts/rustdesk-config.sh"],
       openCmd: ["bash", "-lc", "command -v rustdesk >/dev/null && rustdesk >/dev/null 2>&1 &"]
     }
   ]
@@ -133,7 +133,7 @@ BarWidget {
   function logCommandFor(id) {
     if (id === "ssh") return "journalctl -u sshd.service -n 80 --no-pager --output=short 2>&1 | tail -n 80"
     if (id === "tailscale") return "journalctl -u tailscaled.service -n 80 --no-pager --output=short 2>&1 | tail -n 80"
-    if (id === "wayvnc") return "(journalctl --user -u fgm-remotely-wayvnc.service -n 80 --no-pager --output=short 2>&1; echo '---'; journalctl --user -u wayvnc.service -n 80 --no-pager --output=short 2>&1) | tail -n 80"
+    if (id === "wayvnc") return "(journalctl --user -u omareach-wayvnc.service -n 80 --no-pager --output=short 2>&1; echo '---'; journalctl --user -u wayvnc.service -n 80 --no-pager --output=short 2>&1) | tail -n 80"
     if (id === "rdp") return "journalctl -u xrdp.service -n 80 --no-pager --output=short 2>&1 | tail -n 80"
     if (id === "rustdesk") return "(journalctl --user -u rustdesk.service -n 80 --no-pager --output=short 2>&1; echo '---'; journalctl -u rustdesk.service -n 80 --no-pager --output=short 2>&1) | tail -n 80"
     return "echo 'No logs configured'"
@@ -142,7 +142,7 @@ BarWidget {
   function fullLogCommandFor(id) {
     if (id === "ssh") return "journalctl -u sshd.service --no-pager --output=short | less +G"
     if (id === "tailscale") return "journalctl -u tailscaled.service --no-pager --output=short | less +G"
-    if (id === "wayvnc") return "(journalctl --user -u fgm-remotely-wayvnc.service --no-pager --output=short; echo '---'; journalctl --user -u wayvnc.service --no-pager --output=short) | less +G"
+    if (id === "wayvnc") return "(journalctl --user -u omareach-wayvnc.service --no-pager --output=short; echo '---'; journalctl --user -u wayvnc.service --no-pager --output=short) | less +G"
     if (id === "rdp") return "journalctl -u xrdp.service --no-pager --output=short | less +G"
     if (id === "rustdesk") return "(journalctl --user -u rustdesk.service --no-pager --output=short; echo '---'; journalctl -u rustdesk.service --no-pager --output=short) | less +G"
     return "echo 'No logs configured' | less"
@@ -239,9 +239,9 @@ BarWidget {
     root.activeCount = count
     if (svc.id === "wayvnc") {
       if (st.active === "active") {
-        runDetached(["bash", "-lc", "systemctl --user stop fgm-remotely-wayvnc >/dev/null 2>&1 || pkill -x wayvnc || true"])
+        runDetached(["bash", "-lc", "systemctl --user stop omareach-wayvnc >/dev/null 2>&1 || pkill -x wayvnc || true"])
       } else {
-        runDetached(["bash", "-lc", "mkdir -p ~/.config/wayvnc && [ -f ~/.config/wayvnc/config ] || printf 'address=127.0.0.1\\nport=5900\\nenable_auth=false\\n' > ~/.config/wayvnc/config; if [ -f ~/.config/systemd/user/fgm-remotely-wayvnc.service ]; then systemctl --user start fgm-remotely-wayvnc.service >/dev/null 2>&1; else systemd-run --user --unit=fgm-remotely-wayvnc --collect --quiet wayvnc >/dev/null 2>&1 & fi"])
+        runDetached(["bash", "-lc", "mkdir -p ~/.config/wayvnc && [ -f ~/.config/wayvnc/config ] || printf 'address=127.0.0.1\\nport=5900\\nenable_auth=false\\n' > ~/.config/wayvnc/config; if [ -f ~/.config/systemd/user/omareach-wayvnc.service ]; then systemctl --user start omareach-wayvnc.service >/dev/null 2>&1; else systemd-run --user --unit=omareach-wayvnc --collect --quiet wayvnc >/dev/null 2>&1 & fi"])
       }
       root.refreshLater()
       return
@@ -256,8 +256,8 @@ BarWidget {
       return
     }
     var reason = st.active === "active"
-      ? "Remotely needs to stop " + svc.unit
-      : "Remotely needs to start " + svc.unit
+      ? "OmaReach needs to stop " + svc.unit
+      : "OmaReach needs to start " + svc.unit
     runPkexec(["systemctl", action, svc.unit], reason)
     root.refreshLater()
   }
@@ -273,8 +273,8 @@ BarWidget {
 
     if (svc.id === "wayvnc") {
       var cmd = enabling
-        ? "mkdir -p ~/.config/systemd/user && cat > ~/.config/systemd/user/fgm-remotely-wayvnc.service << 'UNIT'\n[Unit]\nDescription=Remotely WayVNC\nAfter=graphical-session.target\n\n[Service]\nExecStart=/usr/bin/wayvnc\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\nUNIT\nsystemctl --user stop fgm-remotely-wayvnc.service >/dev/null 2>&1 || true; systemctl --user reset-failed fgm-remotely-wayvnc.service >/dev/null 2>&1 || true; systemctl --user daemon-reload && systemctl --user enable fgm-remotely-wayvnc.service"
-        : "systemctl --user disable fgm-remotely-wayvnc.service >/dev/null 2>&1 || true"
+        ? "mkdir -p ~/.config/systemd/user && cat > ~/.config/systemd/user/omareach-wayvnc.service << 'UNIT'\n[Unit]\nDescription=OmaReach WayVNC\nAfter=graphical-session.target\n\n[Service]\nExecStart=/usr/bin/wayvnc\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\nUNIT\nsystemctl --user stop omareach-wayvnc.service >/dev/null 2>&1 || true; systemctl --user reset-failed omareach-wayvnc.service >/dev/null 2>&1 || true; systemctl --user daemon-reload && systemctl --user enable omareach-wayvnc.service"
+        : "systemctl --user disable omareach-wayvnc.service >/dev/null 2>&1 || true"
       runDetached(["bash", "-lc", cmd])
       root.refreshLater()
       return
@@ -290,7 +290,7 @@ BarWidget {
     }
 
     var action = enabling ? "enable" : "disable"
-    var reason = enabling ? "Remotely needs to enable " + svc.unit : "Remotely needs to disable " + svc.unit
+    var reason = enabling ? "OmaReach needs to enable " + svc.unit : "OmaReach needs to disable " + svc.unit
     runPkexec(["systemctl", action, svc.unit], reason)
     root.refreshLater()
   }
@@ -364,7 +364,8 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: "󰢹"
-    active: root.activeCount > 0
+    active: false
+    useActiveColor: false
     tooltipText: strings.t("tooltip")
     onPressed: function(mouseButton) {
       if (mouseButton === Qt.RightButton) {
