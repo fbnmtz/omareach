@@ -13,6 +13,7 @@ BarWidget {
 
   property bool popupOpen: false
   property int currentTab: 0
+  property bool dashboardExpanded: true
   property string logServiceId: "ssh"
   property string logText: ""
   property bool logLoading: false
@@ -92,6 +93,26 @@ BarWidget {
   function refreshLater() {
     refreshLaterTimer.restart()
   }
+
+  function logCommandFor(id) {
+    if (id === "ssh") return "journalctl -u sshd.service -n 80 --no-pager --output=short 2>&1 | tail -n 80"
+    if (id === "tailscale") return "journalctl -u tailscaled.service -n 80 --no-pager --output=short 2>&1 | tail -n 80"
+    if (id === "wayvnc") return "(journalctl --user -u fgm-remotely-wayvnc.service -n 80 --no-pager --output=short 2>&1; echo '---'; journalctl --user -u wayvnc.service -n 80 --no-pager --output=short 2>&1) | tail -n 80"
+    if (id === "rdp") return "journalctl -u xrdp.service -n 80 --no-pager --output=short 2>&1 | tail -n 80"
+    if (id === "rustdesk") return "(journalctl --user -u rustdesk.service -n 80 --no-pager --output=short 2>&1; echo '---'; journalctl -u rustdesk.service -n 80 --no-pager --output=short 2>&1) | tail -n 80"
+    return "echo 'No logs configured'"
+  }
+
+  function refreshLogs() {
+    if (logProc.running) return
+    root.logLoading = true
+    root.logText = ""
+    logProc.command = ["bash", "-lc", root.logCommandFor(root.logServiceId)]
+    logProc.running = true
+  }
+
+  onCurrentTabChanged: if (root.currentTab === 2) root.refreshLogs()
+  onLogServiceIdChanged: if (root.currentTab === 2) root.refreshLogs()
 
   function updateStatus(raw) {
     var map = {}
@@ -182,6 +203,19 @@ BarWidget {
     onExited: function() { root.checking = false }
   }
 
+  Process {
+    id: logProc
+    command: ["bash", "-lc", "echo"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var t = String(text || "").trim()
+        root.logText = t.length > 0 ? t : strings.t("logs.empty")
+      }
+    }
+    onExited: function() { root.logLoading = false }
+  }
+
   Timer {
     interval: 60000
     running: true
@@ -206,9 +240,13 @@ BarWidget {
     onPressed: function(mouseButton) {
       if (mouseButton === Qt.RightButton) {
         root.refresh()
+        if (root.currentTab === 2) root.refreshLogs()
       } else {
         root.popupOpen = !root.popupOpen
-        if (root.popupOpen) root.refresh()
+        if (root.popupOpen) {
+          root.refresh()
+          if (root.currentTab === 2) root.refreshLogs()
+        }
       }
     }
   }
@@ -287,6 +325,20 @@ BarWidget {
             onClicked: root.currentTab = 1
           }
         }
+
+        Text {
+          textFormat: Text.PlainText
+          text: strings.t("tab.logs")
+          color: root.currentTab === 2 ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.55)
+          font.family: Style.font.family
+          font.pixelSize: Style.font.bodySmall
+          font.bold: root.currentTab === 2
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.currentTab = 2
+          }
+        }
       }
 
       Column {
@@ -296,36 +348,62 @@ BarWidget {
 
         Rectangle {
           width: parent.width
-          height: summaryCol.implicitHeight + Style.space(16)
+          height: summaryRow.implicitHeight + Style.space(16)
           radius: Style.space(8)
           color: Qt.alpha(Commons.Color.popups.text, 0.06)
           border.width: 1
           border.color: Qt.alpha(Commons.Color.popups.text, 0.08)
 
-          Column {
-            id: summaryCol
+          Row {
+            id: summaryRow
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             anchors.margins: Style.space(10)
-            spacing: Style.space(2)
+            spacing: Style.space(8)
 
-            Text {
-              textFormat: Text.PlainText
-              text: strings.t("summary")
-              color: Qt.alpha(Commons.Color.popups.text, 0.65)
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
+            Column {
+              id: summaryTextCol
+              width: parent.width - chevronText.implicitWidth - Style.space(8)
+              spacing: Style.space(2)
+
+              Text {
+                textFormat: Text.PlainText
+                text: strings.t("summary")
+                color: Qt.alpha(Commons.Color.popups.text, 0.65)
+                font.family: Style.font.family
+                font.pixelSize: Style.font.bodySmall
+              }
+
+              Text {
+                textFormat: Text.PlainText
+                text: root.activeCount > 0 ? String(root.activeCount) + " / " + String(root.services.length) : strings.t("noActive")
+                color: Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: Style.font.subtitle
+                font.bold: true
+              }
             }
 
-            Text {
-              textFormat: Text.PlainText
-              text: root.activeCount > 0 ? String(root.activeCount) + " / " + String(root.services.length) : strings.t("noActive")
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: Style.font.subtitle
-              font.bold: true
+            Item {
+              width: chevronText.implicitWidth
+              height: summaryTextCol.implicitHeight
+              Text {
+                id: chevronText
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: root.dashboardExpanded ? "▾" : "▸"
+                color: Qt.alpha(Commons.Color.popups.text, 0.65)
+                font.family: Style.font.family
+                font.pixelSize: Style.font.body
+              }
             }
+          }
+
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.dashboardExpanded = !root.dashboardExpanded
           }
         }
 
@@ -333,6 +411,7 @@ BarWidget {
           model: root.services
           delegate: Rectangle {
             required property var modelData
+            visible: root.dashboardExpanded
             width: contentColumn.width
             height: dashRow.implicitHeight + Style.space(12)
             radius: Style.space(8)
@@ -540,6 +619,79 @@ BarWidget {
                   onClicked: root.runDetached(modelData.openCmd)
                 }
               }
+            }
+          }
+        }
+      }
+
+      Column {
+        visible: root.currentTab === 2
+        width: parent.width
+        spacing: Style.space(10)
+
+        Flow {
+          width: parent.width
+          spacing: Style.space(10)
+
+          Repeater {
+            model: root.services
+            delegate: Text {
+              required property var modelData
+              textFormat: Text.PlainText
+              text: strings.t(modelData.labelKey)
+              color: root.logServiceId === modelData.id ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.55)
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall
+              font.bold: root.logServiceId === modelData.id
+              MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.logServiceId = modelData.id
+              }
+            }
+          }
+
+          Text {
+            textFormat: Text.PlainText
+            text: strings.t("refresh")
+            color: Qt.alpha(Commons.Color.popups.text, 0.65)
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+            MouseArea {
+              anchors.fill: parent
+              cursorShape: Qt.PointingHandCursor
+              onClicked: root.refreshLogs()
+            }
+          }
+        }
+
+        Rectangle {
+          width: parent.width
+          height: Style.space(260)
+          radius: Style.space(8)
+          color: Qt.alpha(Commons.Color.popups.text, 0.04)
+          border.width: 1
+          border.color: Qt.alpha(Commons.Color.popups.text, 0.08)
+          clip: true
+
+          Flickable {
+            id: logFlick
+            anchors.fill: parent
+            anchors.margins: Style.space(10)
+            contentWidth: width
+            contentHeight: logTextItem.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            Text {
+              id: logTextItem
+              width: logFlick.width
+              textFormat: Text.PlainText
+              text: root.logLoading ? strings.t("logs.loading") : (root.logText.length > 0 ? root.logText : strings.t("logs.empty"))
+              color: Qt.alpha(Commons.Color.popups.text, 0.85)
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall
+              wrapMode: Text.WrapAnywhere
             }
           }
         }
