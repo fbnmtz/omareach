@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+
 # Configure hypr-rdp and show Wayland RDP firewall notes.
 config_dir="$HOME/.config/hypr-rdp"
 config_file="$config_dir/config.toml"
+refuse_symlink "$config_dir" "$config_file"
 install -d -m 700 "$config_dir"
 
 if [[ ! -f "$config_file" ]]; then

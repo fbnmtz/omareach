@@ -22,6 +22,7 @@ run_polkit_systemctl() {
 ensure_wayvnc_config() {
   local config_dir="$HOME/.config/wayvnc"
   local config_file="$config_dir/config"
+  refuse_symlink "$config_dir" "$config_file" || return 1
   install -d -m 700 "$config_dir"
   if [[ ! -f "$config_file" ]]; then
     (
@@ -37,9 +38,43 @@ CFG
   fi
 }
 
+is_verified_legacy_wayvnc_unit() {
+  local unit_file="$1"
+  [[ -f "$unit_file" && ! -L "$unit_file" ]] || return 1
+  local content legacy1 legacy2
+  content=$(cat "$unit_file")
+  legacy1="[Unit]
+Description=OmaReach WayVNC
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/wayvnc
+Restart=on-failure
+
+[Install]
+WantedBy=default.target"
+  legacy2="[Unit]
+Description=OmaReach WayVNC
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/wayvnc -v
+Restart=on-failure
+
+[Install]
+WantedBy=default.target"
+  [[ "$content" == "$legacy1" || "$content" == "$legacy2" ]]
+}
+
 write_wayvnc_unit() {
-  install -d -m 755 "$HOME/.config/systemd/user"
-  cat > "$HOME/.config/systemd/user/omareach-wayvnc.service" << UNIT
+  local unit_dir="$HOME/.config/systemd/user"
+  local unit_file="$unit_dir/omareach-wayvnc.service"
+  if [[ -L "$unit_dir" || -L "$unit_file" ]]; then
+    echo "Refused: $unit_file or its parent directory is a symlink." >&2
+    return 1
+  fi
+  install -d -m 755 "$unit_dir"
+  cat > "$unit_file" << UNIT
 [Unit]
 Description=OmaReach WayVNC
 After=graphical-session.target
@@ -82,14 +117,19 @@ case "$action" in
 esac
 
 if [[ "$service_id" == "wayvnc" ]]; then
+  unit_file="$HOME/.config/systemd/user/omareach-wayvnc.service"
   case "$action" in
     start)
       ensure_wayvnc_config
       if ! validate_wayvnc_config "$HOME/.config/wayvnc/config"; then
         exit 1
       fi
-      if [[ -f "$HOME/.config/systemd/user/omareach-wayvnc.service" ]]; then
-        if ! grep -q 'wayvnc-preflight.sh' "$HOME/.config/systemd/user/omareach-wayvnc.service" 2>/dev/null; then
+      if [[ -L "$unit_file" ]]; then
+        echo "Refused: $unit_file is a symlink." >&2
+        exit 1
+      fi
+      if [[ -f "$unit_file" ]]; then
+        if is_verified_legacy_wayvnc_unit "$unit_file"; then
           write_wayvnc_unit
         fi
         systemctl --user start omareach-wayvnc.service >/dev/null 2>&1
@@ -105,19 +145,33 @@ if [[ "$service_id" == "wayvnc" ]]; then
       if ! validate_wayvnc_config "$HOME/.config/wayvnc/config"; then
         exit 1
       fi
+      if [[ -L "$unit_file" ]]; then
+        echo "Refused: $unit_file is a symlink." >&2
+        exit 1
+      fi
       systemctl --user stop omareach-wayvnc.service >/dev/null 2>&1 || true
       systemctl --user reset-failed omareach-wayvnc.service >/dev/null 2>&1 || true
-      write_wayvnc_unit
+      if [[ ! -f "$unit_file" ]] || is_verified_legacy_wayvnc_unit "$unit_file"; then
+        write_wayvnc_unit
+      fi
       systemctl --user enable omareach-wayvnc.service
       ;;
     disable)
       systemctl --user disable omareach-wayvnc.service >/dev/null 2>&1 || true
       ;;
     migrate)
-      unit_file="$HOME/.config/systemd/user/omareach-wayvnc.service"
-      if [[ -f "$unit_file" ]] && ! grep -q 'wayvnc-preflight.sh' "$unit_file" 2>/dev/null; then
+      if [[ -L "$unit_file" ]]; then
+        echo "Refused: $unit_file is a symlink." >&2
+        exit 1
+      fi
+      if [[ ! -f "$unit_file" ]]; then
+        exit 0
+      fi
+      if is_verified_legacy_wayvnc_unit "$unit_file"; then
         write_wayvnc_unit
         echo "Migrated legacy omareach-wayvnc.service to include wayvnc-preflight.sh."
+      elif ! grep -q 'wayvnc-preflight.sh' "$unit_file" 2>/dev/null; then
+        echo "Custom $unit_file detected; preserving without overwriting. Add ExecStartPre=/usr/bin/bash \"$SCRIPT_DIR/wayvnc-preflight.sh\" manually." >&2
       fi
       ;;
   esac
@@ -156,8 +210,11 @@ if [[ "$service_id" == "sunshine" ]]; then
       systemctl --user stop omareach-sunshine.service sunshine.service >/dev/null 2>&1 || pkill -u "$uid" -x sunshine || true
       ;;
     enable)
-      install -d -m 755 "$HOME/.config/systemd/user"
-      cat > "$HOME/.config/systemd/user/omareach-sunshine.service" << 'UNIT'
+      local unit_dir="$HOME/.config/systemd/user"
+      local sun_unit="$unit_dir/omareach-sunshine.service"
+      refuse_symlink "$unit_dir" "$sun_unit"
+      install -d -m 755 "$unit_dir"
+      cat > "$sun_unit" << 'UNIT'
 [Unit]
 Description=OmaReach Sunshine
 After=graphical-session.target
@@ -194,8 +251,11 @@ if [[ "$service_id" == "hypr-rdp" ]]; then
       systemctl --user stop omareach-hypr-rdp.service hypr-rdp.service >/dev/null 2>&1 || pkill -u "$uid" -x hypr-rdp || true
       ;;
     enable)
-      install -d -m 755 "$HOME/.config/systemd/user"
-      cat > "$HOME/.config/systemd/user/omareach-hypr-rdp.service" << 'UNIT'
+      local unit_dir="$HOME/.config/systemd/user"
+      local hrdp_unit="$unit_dir/omareach-hypr-rdp.service"
+      refuse_symlink "$unit_dir" "$hrdp_unit"
+      install -d -m 755 "$unit_dir"
+      cat > "$hrdp_unit" << 'UNIT'
 [Unit]
 Description=OmaReach hypr-rdp
 After=graphical-session.target

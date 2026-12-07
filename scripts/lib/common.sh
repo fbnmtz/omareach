@@ -28,9 +28,22 @@ journal_count() {
   printf '%s' "$count"
 }
 
+# Refuse if any given path is a symlink.
+refuse_symlink() {
+  local p
+  for p in "$@"; do
+    if [[ -L "$p" ]]; then
+      echo "Refused: $p is a symlink." >&2
+      return 1
+    fi
+  done
+  return 0
+}
+
 # Validate WayVNC config: remote listeners require authentication and protected transport.
 validate_wayvnc_config() {
   local cfg="${1:-$HOME/.config/wayvnc/config}"
+  refuse_symlink "$cfg" || return 1
   [[ -f "$cfg" ]] || return 1
 
   local addr="" auth="" user="" pass="" pam="" cert="" key="" rsa_key=""

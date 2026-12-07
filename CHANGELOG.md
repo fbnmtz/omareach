@@ -2,6 +2,11 @@
 
 All notable changes to **OmaReach** are documented in this file.
 
+## [0.2.5] - 2026-12-07
+
+### Security & Fixed
+- **Verified legacy unit migration & symlink protection (`scripts/service-control.sh`, `scripts/lib/common.sh`, `scripts/vnc-config.sh`, `scripts/hypr-rdp-config.sh`, `scripts/power-control.sh`):** Added `is_verified_legacy_wayvnc_unit()` so migration only rewrites untouched `v0.1.0`/`v0.2.2` templates while preserving custom user units, and added `refuse_symlink()` to reject symlink destinations across all config, state, and systemd unit paths (omacom/omarchy-plugin-marketplace#17350).
+
 ## [0.2.4] - 2026-12-07
 
 ### Fixed

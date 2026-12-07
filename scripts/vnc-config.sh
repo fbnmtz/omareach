@@ -7,6 +7,7 @@ source "$SCRIPT_DIR/lib/common.sh"
 
 config_dir="$HOME/.config/wayvnc"
 config_file="$config_dir/config"
+refuse_symlink "$config_dir" "$config_file"
 install -d -m 700 "$config_dir"
 
 if [[ ! -f "$config_file" ]]; then

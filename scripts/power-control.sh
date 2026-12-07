@@ -2,9 +2,13 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/omareach"
 paused_file="$state_dir/paused-services.json"
 action="${1:-status}"
+refuse_symlink "$state_dir" "$paused_file"
 
 is_system_svc() {
   [[ "$1" == "ssh" || "$1" == "tailscale" || "$1" == "rdp" || "$1" == "tunnel" ]]
