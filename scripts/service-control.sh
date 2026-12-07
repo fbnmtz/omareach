@@ -74,7 +74,7 @@ case "$service_id" in
 esac
 
 case "$action" in
-  start|stop|enable|disable) ;;
+  start|stop|enable|disable|migrate) ;;
   *)
     echo "Unknown action: $action" >&2
     exit 1
@@ -112,6 +112,13 @@ if [[ "$service_id" == "wayvnc" ]]; then
       ;;
     disable)
       systemctl --user disable omareach-wayvnc.service >/dev/null 2>&1 || true
+      ;;
+    migrate)
+      unit_file="$HOME/.config/systemd/user/omareach-wayvnc.service"
+      if [[ -f "$unit_file" ]] && ! grep -q 'wayvnc-preflight.sh' "$unit_file" 2>/dev/null; then
+        write_wayvnc_unit
+        echo "Migrated legacy omareach-wayvnc.service to include wayvnc-preflight.sh."
+      fi
       ;;
   esac
   exit 0
@@ -230,4 +237,5 @@ if [[ "$service_id" == "gliff" ]]; then
   exit 0
 fi
 
+[[ "$action" == "migrate" ]] && exit 0
 run_polkit_systemctl "$action" "$unit"

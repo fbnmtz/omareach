@@ -4,7 +4,7 @@
 
 [![GitHub Stars](https://img.shields.io/github/stars/fbnmtz/omareach?style=flat-square&logo=github&color=f5c400)](https://github.com/fbnmtz/omareach/stargazers)
 [![License: MIT](https://img.shields.io/github/license/fbnmtz/omareach?style=flat-square&color=2ea44f)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.2.3-blue?style=flat-square)](manifest.json)
+[![Version](https://img.shields.io/badge/version-0.2.4-blue?style=flat-square)](manifest.json)
 [![Omarchy](https://img.shields.io/badge/Omarchy-4.5%20%2F%204.6%2B%20(Qt%206.12)-f5c400?style=flat-square)](https://omarchy.org)
 [![Last Commit](https://img.shields.io/github/last-commit/fbnmtz/omareach?style=flat-square)](https://github.com/fbnmtz/omareach/commits/main)
 
@@ -12,7 +12,7 @@
 
 **OmaReach** is an Omarchy shell bar widget and background service plugin for remote access management. It provides a unified per-service dashboard with live KPIs, clickable time-range activity histograms, a session health gauge, a master pause/restore toggle, service/autostart controls, and a filterable, searchable `journalctl` log viewer for **SSH**, **Tailscale**, **VNC (`wayvnc`)**, **RDP (`xrdp`)**, **RustDesk**, **Sunshine**, **Gliff**, **hypr-rdp**, and **Tunnel (`cloudflared` / `newt`)**.
 
-- **Plugin ID:** `io.github.fbnmtz.omareach` (`0.2.3`)
+- **Plugin ID:** `io.github.fbnmtz.omareach` (`0.2.4`)
 - **Kinds:** `bar-widget` and `service`
 - **Category:** Tools (`right` bar section)
 - **Author:** [fbnmtz](https://github.com/fbnmtz)
@@ -64,6 +64,17 @@ Validate the plugin folder at any time:
 ```bash
 omarchy plugin validate ~/.config/omarchy/plugins/omareach
 ```
+
+## Upgrade & Migration
+
+When upgrading from `<= 0.2.2`, existing `~/.config/systemd/user/omareach-wayvnc.service` units created by older releases do not have the `ExecStartPre` validation hook.
+
+- **Automatic migration:** Reloading the Omarchy shell (`omarchy-shell shell reloadPlugins` or restarting the shell) runs `Service.qml`, which automatically upgrades any legacy `omareach-wayvnc.service` unit and reloads `systemd --user`.
+- **Manual migration:** You can also migrate immediately from the terminal and verify the preflight is active:
+  ```bash
+  bash ~/.config/omarchy/plugins/omareach/scripts/service-control.sh wayvnc migrate
+  systemctl --user restart omareach-wayvnc.service
+  ```
 
 ## Structure
 

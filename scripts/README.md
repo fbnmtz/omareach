@@ -8,7 +8,7 @@ Status, statistics, installation, and configuration scripts for each service sup
 - `details.sh` - gathers per-service resource usage, 12-hour login histogram, failed attempts, active peers, and service details for Dashboard v2 (outputs JSON)
 - `logs.sh` - fetches recent `journalctl` log lines for a service
 - `logs-full.sh` - opens full service logs in `less +G`
-- `service-control.sh` - starts, stops, enables, or disables supported services
+- `service-control.sh` - starts, stops, enables, disables, or migrates supported services (`wayvnc migrate` upgrades legacy user units with `ExecStartPre`)
 - `lib/common.sh` - shared helper functions (e.g., `json_escape`)
 
 ## SSH

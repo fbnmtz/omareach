@@ -17,7 +17,16 @@ Item {
 
   signal stateUpdated()
 
-  Component.onCompleted: syncPowerState()
+  Component.onCompleted: {
+    migrateLegacyUnits()
+    syncPowerState()
+  }
+
+  function migrateLegacyUnits() {
+    if (migrateProc.running) return
+    migrateProc.command = ["bash", scriptPath("service-control.sh"), "wayvnc", "migrate"]
+    migrateProc.running = true
+  }
 
   function syncPowerState() {
     if (powerStatusProc.running) return
@@ -47,6 +56,11 @@ Item {
 
   function controlService(serviceId, action) {
     Quickshell.execDetached(["bash", scriptPath("service-control.sh"), serviceId, action])
+  }
+
+  Process {
+    id: migrateProc
+    command: ["true"]
   }
 
   Process {

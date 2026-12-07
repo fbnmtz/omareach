@@ -2,6 +2,11 @@
 
 All notable changes to **OmaReach** are documented in this file.
 
+## [0.2.4] - 2026-12-07
+
+### Fixed
+- **Legacy WayVNC unit migration (`scripts/service-control.sh`, `Service.qml`, `README.md`):** Added `service-control.sh wayvnc migrate` and automatic `Service.qml` startup migration to upgrade existing `omareach-wayvnc.service` units with `ExecStartPre` (`wayvnc-preflight.sh`), plus documented the upgrade steps in `README.md` (omacom/omarchy-plugin-marketplace#17350).
+
 ## [0.2.3] - 2026-12-07
 
 ### Security & Fixed
