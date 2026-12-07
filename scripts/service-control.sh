@@ -37,6 +37,24 @@ CFG
   fi
 }
 
+write_wayvnc_unit() {
+  install -d -m 755 "$HOME/.config/systemd/user"
+  cat > "$HOME/.config/systemd/user/omareach-wayvnc.service" << UNIT
+[Unit]
+Description=OmaReach WayVNC
+After=graphical-session.target
+
+[Service]
+ExecStartPre=/usr/bin/bash "$SCRIPT_DIR/wayvnc-preflight.sh"
+ExecStart=/usr/bin/wayvnc -v
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+UNIT
+  systemctl --user daemon-reload
+}
+
 case "$service_id" in
   ssh) unit="sshd.service" ;;
   tailscale) unit="tailscaled.service" ;;
@@ -71,6 +89,9 @@ if [[ "$service_id" == "wayvnc" ]]; then
         exit 1
       fi
       if [[ -f "$HOME/.config/systemd/user/omareach-wayvnc.service" ]]; then
+        if ! grep -q 'wayvnc-preflight.sh' "$HOME/.config/systemd/user/omareach-wayvnc.service" 2>/dev/null; then
+          write_wayvnc_unit
+        fi
         systemctl --user start omareach-wayvnc.service >/dev/null 2>&1
       else
         setsid -f systemd-run --user --unit=omareach-wayvnc --collect --quiet wayvnc -v >/dev/null 2>&1
@@ -80,22 +101,13 @@ if [[ "$service_id" == "wayvnc" ]]; then
       systemctl --user stop omareach-wayvnc.service >/dev/null 2>&1 || pkill -u "$uid" -x wayvnc || true
       ;;
     enable)
-      install -d -m 755 "$HOME/.config/systemd/user"
-      cat > "$HOME/.config/systemd/user/omareach-wayvnc.service" << 'UNIT'
-[Unit]
-Description=OmaReach WayVNC
-After=graphical-session.target
-
-[Service]
-ExecStart=/usr/bin/wayvnc -v
-Restart=on-failure
-
-[Install]
-WantedBy=default.target
-UNIT
+      ensure_wayvnc_config
+      if ! validate_wayvnc_config "$HOME/.config/wayvnc/config"; then
+        exit 1
+      fi
       systemctl --user stop omareach-wayvnc.service >/dev/null 2>&1 || true
       systemctl --user reset-failed omareach-wayvnc.service >/dev/null 2>&1 || true
-      systemctl --user daemon-reload
+      write_wayvnc_unit
       systemctl --user enable omareach-wayvnc.service
       ;;
     disable)

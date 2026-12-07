@@ -22,7 +22,8 @@ Status, statistics, installation, and configuration scripts for each service sup
 
 ## VNC (wayvnc)
 - `vnc-install.sh` - installs `wayvnc`
-- `vnc-config.sh` - creates/edits `~/.config/wayvnc/config` (default `127.0.0.1:5900` with `enable_auth=true`)
+- `vnc-config.sh` - creates/edits `~/.config/wayvnc/config` (default `127.0.0.1:5900` with `enable_auth=true`) and validates remote listeners
+- `wayvnc-preflight.sh` - systemd `ExecStartPre` preflight validating `~/.config/wayvnc/config` before WayVNC starts or restarts
 
 ## RDP (xrdp, experimental on Hyprland/Wayland)
 - `rdp-install.sh` - installs `xrdp` via AUR (`omarchy pkg aur add xrdp`)

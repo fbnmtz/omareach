@@ -4,7 +4,7 @@
 
 [![GitHub Stars](https://img.shields.io/github/stars/fbnmtz/omareach?style=flat-square&logo=github&color=f5c400)](https://github.com/fbnmtz/omareach/stargazers)
 [![License: MIT](https://img.shields.io/github/license/fbnmtz/omareach?style=flat-square&color=2ea44f)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.2.2-blue?style=flat-square)](manifest.json)
+[![Version](https://img.shields.io/badge/version-0.2.3-blue?style=flat-square)](manifest.json)
 [![Omarchy](https://img.shields.io/badge/Omarchy-4.5%20%2F%204.6%2B%20(Qt%206.12)-f5c400?style=flat-square)](https://omarchy.org)
 [![Last Commit](https://img.shields.io/github/last-commit/fbnmtz/omareach?style=flat-square)](https://github.com/fbnmtz/omareach/commits/main)
 
@@ -12,7 +12,7 @@
 
 **OmaReach** is an Omarchy shell bar widget and background service plugin for remote access management. It provides a unified per-service dashboard with live KPIs, clickable time-range activity histograms, a session health gauge, a master pause/restore toggle, service/autostart controls, and a filterable, searchable `journalctl` log viewer for **SSH**, **Tailscale**, **VNC (`wayvnc`)**, **RDP (`xrdp`)**, **RustDesk**, **Sunshine**, **Gliff**, **hypr-rdp**, and **Tunnel (`cloudflared` / `newt`)**.
 
-- **Plugin ID:** `io.github.fbnmtz.omareach` (`0.2.2`)
+- **Plugin ID:** `io.github.fbnmtz.omareach` (`0.2.3`)
 - **Kinds:** `bar-widget` and `service`
 - **Category:** Tools (`right` bar section)
 - **Author:** [fbnmtz](https://github.com/fbnmtz)
@@ -83,7 +83,8 @@ omarchy plugin validate ~/.config/omarchy/plugins/omareach
   - [`scripts/power-control.sh`](scripts/power-control.sh) — master pause/restore (`off` saves stopped services; `on` verifies each service is active before clearing its entry)
   - [`scripts/service-control.sh`](scripts/service-control.sh) — `start` / `stop` / `enable` / `disable` dispatcher with WayVNC config validation and `omarchy.polkit` + `pkexec` support
   - [`scripts/logs.sh`](scripts/logs.sh) / [`scripts/logs-full.sh`](scripts/logs-full.sh) — recent `journalctl` viewer and full `less +G` log launcher
-  - [`scripts/lib/common.sh`](scripts/lib/common.sh) — shared RFC 8259 `json_escape`, `journal_count`, and `validate_wayvnc_config` helpers
+  - [`scripts/lib/common.sh`](scripts/lib/common.sh) — shared RFC 8259 `json_escape`, `journal_count`, `is_active_tailscale_ip`, and `validate_wayvnc_config` helpers
+  - [`scripts/wayvnc-preflight.sh`](scripts/wayvnc-preflight.sh) — systemd `ExecStartPre` preflight validating WayVNC config before service start/restart
   - Service setup helpers: `ssh-*.sh`, `tailscale-*.sh`, `vnc-*.sh`, `rdp-*.sh`, `rustdesk-*.sh`, `sunshine-config.sh`, `gliff-config.sh`, `hypr-rdp-*.sh`, `tunnel-*.sh`
 
 ## Views & Features

@@ -59,18 +59,48 @@ validate_wayvnc_config() {
     return 1
   fi
 
-  # Remote listener requires protected transport (Tailscale CGNAT/ULA or TLS key/cert).
+  # Remote listener requires protected transport (active Tailscale interface IP or readable TLS key/cert).
   local protected=false
-  if [[ -n "$cert" && -n "$key" ]] || [[ -n "$rsa_key" ]]; then
+  if [[ -n "$cert" && -n "$key" && -r "$cert" && -r "$key" ]] || [[ -n "$rsa_key" && -r "$rsa_key" ]]; then
     protected=true
-  elif [[ "$addr" =~ ^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+$ ]] || [[ "$addr" == fd7a:115c:a1e0:* ]]; then
+  elif is_active_tailscale_ip "$addr"; then
     protected=true
   fi
 
   if [[ "$protected" != "true" ]]; then
-    echo "Refused: remote WayVNC address ($addr) requires a protected transport (Tailscale IP or TLS certificate_file/private_key_file)." >&2
+    echo "Refused: remote WayVNC address ($addr) requires an active Tailscale interface IP or readable TLS certificate_file/private_key_file." >&2
     return 1
   fi
 
   return 0
+}
+
+# Return 0 only if addr is assigned to an active Tailscale interface and Tailscale is Running.
+is_active_tailscale_ip() {
+  local addr="${1:-}"
+  [[ -n "$addr" ]] || return 1
+  command -v tailscale >/dev/null 2>&1 || return 1
+
+  local ts_json="" backend=""
+  ts_json=$(tailscale status --json 2>/dev/null || true)
+  [[ -n "$ts_json" ]] || return 1
+  backend=$(printf '%s' "$ts_json" | jq -r '.BackendState // ""' 2>/dev/null || true)
+  [[ "$backend" == "Running" ]] || return 1
+
+  # Confirm the IP is in Tailscale's own reported TailscaleIPs.
+  if ! printf '%s' "$ts_json" | jq -e --arg ip "$addr" '(.TailscaleIPs // []) | index($ip) != null' >/dev/null 2>&1; then
+    return 1
+  fi
+
+  # Confirm the IP is actively assigned on a local Tailscale TUN interface (e.g. tailscale0).
+  local iface=""
+  for iface in /sys/class/net/tailscale*; do
+    [[ -e "$iface" ]] || continue
+    iface="${iface##*/}"
+    if ip -o addr show dev "$iface" up 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -Fxq "$addr"; then
+      return 0
+    fi
+  done
+
+  return 1
 }

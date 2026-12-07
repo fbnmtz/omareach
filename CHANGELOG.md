@@ -2,6 +2,12 @@
 
 All notable changes to **OmaReach** are documented in this file.
 
+## [0.2.3] - 2026-12-07
+
+### Security & Fixed
+- **WayVNC autostart preflight (`scripts/wayvnc-preflight.sh`, `scripts/service-control.sh`):** Added `ExecStartPre` preflight to `omareach-wayvnc.service` so login autostart and `Restart=on-failure` enforce `validate_wayvnc_config()` before launching `wayvnc` (omacom/omarchy-plugin-marketplace#17350).
+- **Active Tailscale interface & TLS verification (`scripts/lib/common.sh`):** Updated `validate_wayvnc_config()` with `is_active_tailscale_ip()` to verify `tailscale status --json` (`BackendState == "Running"`), `.TailscaleIPs`, and `ip -o addr show dev tailscale* up` assignment, plus `-r` readability checks for TLS certificate/key files.
+
 ## [0.2.2] - 2026-12-07
 
 ### Security & Fixed
