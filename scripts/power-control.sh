@@ -91,10 +91,12 @@ case "$action" in
     if [[ ! -f "$paused_file" ]]; then
       exit 0
     fi
+    paused_list=()
     sys_units=()
     user_svcs=()
     while IFS= read -r sid; do
       [[ -z "$sid" ]] && continue
+      paused_list+=("$sid")
       if is_system_svc "$sid"; then
         sys_units+=("$(unit_for_sys "$sid")")
       else
@@ -102,13 +104,32 @@ case "$action" in
       fi
     done < <(jq -r '.[]' "$paused_file" 2>/dev/null || true)
 
-    rm -f "$paused_file"
-
     for usvc in "${user_svcs[@]}"; do
       bash "$SCRIPT_DIR/service-control.sh" "$usvc" start || true
     done
     if (( ${#sys_units[@]} > 0 )); then
       run_batch_sys start "${sys_units[@]}" || true
+    fi
+
+    # Confirm each paused service is actually active before clearing its entry.
+    status_json=$(bash "$SCRIPT_DIR/check.sh" 2>/dev/null || printf '[]')
+    remaining_ids=()
+    for sid in "${paused_list[@]}"; do
+      is_act=$(printf '%s' "$status_json" | jq -r --arg id "$sid" '.[] | select(.id==$id) | .active' 2>/dev/null || true)
+      if [[ "$is_act" != "active" ]]; then
+        remaining_ids+=("$sid")
+      fi
+    done
+
+    if (( ${#remaining_ids[@]} == 0 )); then
+      rm -f "$paused_file"
+    else
+      (
+        umask 077
+        printf '%s\n' "${remaining_ids[@]}" | jq -R . | jq -s . > "$paused_file"
+      )
+      echo "Still paused (failed or denied): ${remaining_ids[*]}" >&2
+      exit 1
     fi
     ;;
   *)

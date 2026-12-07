@@ -4,9 +4,13 @@ set -euo pipefail
 echo "Tunnel setup (no port-forwarding required):"
 echo
 echo "Option A — Cloudflare Tunnel (cloudflared):"
-echo "  1. Authenticate: cloudflared tunnel login"
-echo "  2. Create/run:   cloudflared tunnel create <name>"
-echo "  3. Service:      sudo cloudflared service install <token>"
+echo "  1. Authenticate interactively: cloudflared tunnel login"
+echo "  2. Create tunnel & config:   cloudflared tunnel create <name>"
+echo "     Configure /etc/cloudflared/config.yml with a credentials-file (chmod 600)."
+echo "  3. Or run with a protected token file (never pass tokens as CLI args):"
+echo "     sudo install -m 600 /dev/stdin /etc/cloudflared/token"
+echo "     cloudflared tunnel run --token-file /etc/cloudflared/token"
 echo
 echo "Option B — Pangolin (newt):"
-echo "  Install 'newt' and enable its systemd service with your Pangolin endpoint/secret."
+echo "  Store credentials in a protected EnvironmentFile (chmod 600 /etc/newt/env)"
+echo "  and enable newt.service."

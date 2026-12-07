@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+
 service_id="${1:-}"
 action="${2:-}"
 uid=$(id -u)
@@ -63,6 +67,9 @@ if [[ "$service_id" == "wayvnc" ]]; then
   case "$action" in
     start)
       ensure_wayvnc_config
+      if ! validate_wayvnc_config "$HOME/.config/wayvnc/config"; then
+        exit 1
+      fi
       if [[ -f "$HOME/.config/systemd/user/omareach-wayvnc.service" ]]; then
         systemctl --user start omareach-wayvnc.service >/dev/null 2>&1
       else

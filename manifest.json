@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.fbnmtz.omareach",
   "name": "OmaReach (Remote Access Manager)",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": "fbnmtz",
   "license": "MIT",
   "description": "Remote access manager for Omarchy",

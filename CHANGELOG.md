@@ -2,6 +2,13 @@
 
 All notable changes to **OmaReach** are documented in this file.
 
+## [0.2.2] - 2026-12-07
+
+### Security & Fixed
+- **WayVNC remote listener validation (`scripts/lib/common.sh`, `scripts/vnc-config.sh`, `scripts/service-control.sh`):** Added `validate_wayvnc_config()` to refuse non-loopback WayVNC listeners unless `enable_auth=true` (with credentials or `enable_pam=true`) and a protected transport (Tailscale IP or TLS `certificate_file`/`private_key_file`) are configured; `vnc-config.sh` rolls back invalid edits to the last safe configuration without restarting the server (omacom/omarchy-plugin-marketplace#17350).
+- **Resume recovery state (`scripts/power-control.sh`):** Keep each paused service entry in `paused-services.json` until `check.sh` confirms it is active, and report any unrecovered services on `stderr`.
+- **Tunnel secret hygiene (`scripts/tunnel-config.sh`):** Replaced CLI `<token>` argument guidance with interactive login, `credentials-file`, `--token-file` (`chmod 600`), and `EnvironmentFile` (`chmod 600`) instructions.
+
 ## [0.2.1] - 2026-12-07
 
 ### Added
