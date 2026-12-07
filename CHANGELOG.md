@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to **OmaReach** are documented in this file.
+
+## [0.2.0] - 2026-12-07
+
+### Added
+- **Background service & Master Toggle (`Service.qml`, `scripts/power-control.sh`):** Header master switch that pauses all active services and restores only previously active services when re-enabled.
+- **Modular QML views (`views/`):** Split the UI into `DashboardView.qml`, `ServicesView.qml`, `LogsView.qml`, and `DashboardOldView.qml` (legacy v1 disabled), widening the popup to `820px` for single-line service tabs.
+- **Dashboard v2 (`views/DashboardView.qml`, `scripts/details.sh`):** Collapsible Active Services summary, per-service subtabs, 4 KPI cards (`Active`, `Logins`, `Failed / Errors`, `Memory / CPU`), clickable Login Activity bar chart (`1h`, `6h`, `12h`, `24h`, `7d`, `30d`, `6m`, `1y`), Session Breakdown arc Gauge, Service Details, and Active Peers.
+- **4 new services:** Added **Sunshine (+ Moonlight)**, **Gliff** (Hyprland over SSH), **hypr-rdp** (Wayland RDP), and **Tunnel** (`cloudflared` / Pangolin `newt`) with dedicated install/config scripts.
+- **Refactored Services & Logs views:** Added `All`/`Active`/`Inactive`/`Autostart` filters, aligned status/autostart pills, and `Flickable` scrolling in `ServicesView.qml`; added `All`/`Errors`/`Warnings`/`Logins` filter counts, keyword search, and click-to-copy lines in `LogsView.qml` (`scripts/logs.sh`, `scripts/logs-full.sh`).
+
+### Changed
+- Moved all inline shell commands out of QML into `scripts/` (`service-control.sh`, `logs.sh`, `logs-full.sh`, `details.sh`, `power-control.sh`).
+- Updated `stats.sh` uptime formatting to roll over into days (`d`), months (`mo`), and years (`y`), and improved Tailscale active-tunnel vs. SSH login detection.
+- Translated all scripts and documentation to English and updated `preview.png` and `README.md`.
+
+### Security
+- Enforced `enable_auth=true` and `0700`/`0600` permissions in `scripts/vnc-config.sh` and `scripts/hypr-rdp-config.sh`, plus shared RFC 8259 `json_escape` in `scripts/lib/common.sh`.
+
+## [0.1.0] - 2026-12-03
+
+- Initial release of OmaReach bar widget plugin.

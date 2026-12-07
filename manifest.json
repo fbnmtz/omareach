@@ -1,17 +1,18 @@
 {
   "schemaVersion": 1,
   "id": "omareach",
-  "name": "OmaReach",
-  "version": "0.1.0",
+  "name": "OmaReach (Remote Access Manager)",
+  "version": "0.2.0",
   "author": "fbnmtz",
   "license": "MIT",
   "description": "Remote access manager for Omarchy",
-  "kinds": ["bar-widget"],
+  "kinds": ["bar-widget", "service"],
   "entryPoints": {
-    "barWidget": "BarWidget.qml"
+    "barWidget": "BarWidget.qml",
+    "service": "Service.qml"
   },
   "barWidget": {
-    "displayName": "OmaReach",
+    "displayName": "OmaReach (Remote Access Manager)",
     "description": "Manage and monitor remote access services",
     "category": "Tools",
     "allowMultiple": false,

@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Configura o servidor SSH via Omarchy (firewall, serviço, chaves).
+# Configure the SSH server via Omarchy (firewall, service, keys).
 exec omarchy setup security sshd "$@"

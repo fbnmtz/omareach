@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Remove/desabilita o servidor SSH via Omarchy.
+# Remove/disable the SSH server via Omarchy.
 exec omarchy remove security sshd "$@"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Instala wayvnc (servidor VNC para Wayland/Hyprland).
+# Install wayvnc (VNC server for Wayland/Hyprland).
 omarchy pkg add wayvnc
 echo
-echo "wayvnc instalado. Execute vnc-config.sh para criar/editar a configuração."
+echo "wayvnc installed. Run vnc-config.sh to create/edit its configuration."

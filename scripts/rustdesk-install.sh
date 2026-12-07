@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Instala RustDesk.
+# Install RustDesk.
 omarchy pkg add rustdesk
 echo
-echo "RustDesk instalado. Execute rustdesk-config.sh ou abra o app para configurar."
+echo "RustDesk installed. Run rustdesk-config.sh or open the app to configure."

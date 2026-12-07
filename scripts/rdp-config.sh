@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Configuração do xrdp. No Hyprland/Wayland, xrdp pode não funcionar como esperado.
-echo "xrdp é mais voltado a X11; no Hyprland/Wayland o suporte é limitado."
-echo "Considere usar VNC (wayvnc) ou RustDesk."
+# Configure xrdp. On Hyprland/Wayland, xrdp may not work as expected.
+echo "xrdp targets X11; support on Hyprland/Wayland is limited."
+echo "Consider using VNC (wayvnc) or RustDesk instead."
 echo
 if [[ -f /etc/xrdp/xrdp.ini ]]; then
-  echo "Abrindo /etc/xrdp/xrdp.ini com sudoedit..."
+  echo "Opening /etc/xrdp/xrdp.ini with sudoedit..."
   sudoedit /etc/xrdp/xrdp.ini
 else
-  echo "Arquivo /etc/xrdp/xrdp.ini não encontrado. Instale o xrdp primeiro."
+  echo "File /etc/xrdp/xrdp.ini not found. Install xrdp first."
 fi

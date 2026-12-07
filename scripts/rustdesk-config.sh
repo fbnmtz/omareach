@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Abre o RustDesk para configuração.
+# Launch RustDesk for configuration.
 if command -v rustdesk >/dev/null 2>&1; then
-  rustdesk >/dev/null 2>&1 &
-  echo "RustDesk aberto."
+  setsid -f rustdesk >/dev/null 2>&1
+  echo "RustDesk launched."
 else
-  echo "RustDesk não está instalado. Execute rustdesk-install.sh primeiro."
+  echo "RustDesk is not installed. Run rustdesk-install.sh first."
   exit 1
 fi

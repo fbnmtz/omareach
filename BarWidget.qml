@@ -1,9 +1,11 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "views"
 
 BarWidget {
   id: root
@@ -13,18 +15,44 @@ BarWidget {
 
   property bool popupOpen: false
   property int currentTab: 0
+  property bool servicesOpen: false
+  property bool logsOpen: false
+  readonly property bool subViewOpen: servicesOpen || logsOpen
   property bool dashboardExpanded: true
+  readonly property var reachService: root.bar && root.bar.shell ? root.bar.shell.serviceFor("omareach") : null
+  property bool fallbackPaused: false
+  property bool fallbackBusy: false
+  readonly property bool masterPaused: reachService ? reachService.masterPaused : fallbackPaused
+  readonly property bool masterBusy: reachService ? reachService.busy : fallbackBusy
+  readonly property bool masterEnabled: !masterPaused
   property string logServiceId: "ssh"
+  property string logFilter: "all"
   property string logText: ""
   property var logLines: []
   property bool logLoading: false
+  property bool logCopied: false
+  property string v2ServiceId: "ssh"
+  readonly property var v2Ranges: ["1h", "6h", "12h", "24h", "7d", "30d", "6m", "1y"]
+  property string v2Range: "12h"
+  property var v2Details: ({})
+  property bool v2Loading: false
+  property bool pendingDetailsRefresh: false
+  property int detailsPollTick: 0
+  readonly property var visibleLogLines: root.filteredLogLines()
   property int activeCount: 0
   property bool checking: false
   property bool statsChecking: false
   property var statusMap: ({})
   property var statsMap: ({})
-  readonly property string checkScript: Qt.resolvedUrl("scripts/check.sh").toString().replace(/^file:\/\//, "")
-  readonly property string statsScript: Qt.resolvedUrl("scripts/stats.sh").toString().replace(/^file:\/\//, "")
+  function scriptPath(name) {
+    return Qt.resolvedUrl("scripts/" + name).toString().replace(/^file:\/\//, "")
+  }
+  readonly property string checkScript: scriptPath("check.sh")
+  readonly property string statsScript: scriptPath("stats.sh")
+  readonly property string logsScript: scriptPath("logs.sh")
+  readonly property string logsFullScript: scriptPath("logs-full.sh")
+  readonly property string serviceControlScript: scriptPath("service-control.sh")
+  readonly property string detailsScript: scriptPath("details.sh")
 
   property var services: [
     {
@@ -45,7 +73,7 @@ BarWidget {
       kind: "system",
       noteKey: "",
       installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "install", "service", "tailscale"],
-      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/omareach/scripts/tailscale-config.sh"],
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", root.scriptPath("tailscale-config.sh")],
       openCmd: ["xdg-open", "https://login.tailscale.com/admin/machines"]
     },
     {
@@ -56,7 +84,7 @@ BarWidget {
       kind: "user-transient",
       noteKey: "note.vnc",
       installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "pkg", "add", "wayvnc"],
-      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/omareach/scripts/vnc-config.sh"]
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", root.scriptPath("vnc-config.sh")]
     },
     {
       id: "rdp",
@@ -66,7 +94,7 @@ BarWidget {
       kind: "system",
       noteKey: "note.rdp",
       installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "pkg", "aur", "add", "xrdp"],
-      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/omareach/scripts/rdp-config.sh"]
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", root.scriptPath("rdp-config.sh")]
     },
     {
       id: "rustdesk",
@@ -76,8 +104,50 @@ BarWidget {
       kind: "system-or-process",
       noteKey: "note.rustdesk",
       installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "pkg", "add", "rustdesk"],
-      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", "/home/fgm/.config/omarchy/plugins/omareach/scripts/rustdesk-config.sh"],
-      openCmd: ["bash", "-lc", "command -v rustdesk >/dev/null && rustdesk >/dev/null 2>&1 &"]
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", root.scriptPath("rustdesk-config.sh")],
+      openCmd: ["bash", root.scriptPath("rustdesk-config.sh")]
+    },
+    {
+      id: "sunshine",
+      icon: "󰄙",
+      labelKey: "service.sunshine",
+      unit: "omareach-sunshine.service",
+      kind: "user-transient",
+      noteKey: "note.sunshine",
+      installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "pkg", "add", "sunshine"],
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", root.scriptPath("sunshine-config.sh")],
+      openCmd: ["xdg-open", "https://localhost:47990"]
+    },
+    {
+      id: "gliff",
+      icon: "󰍹",
+      labelKey: "service.gliff",
+      unit: "sshd.service",
+      kind: "ssh-session",
+      noteKey: "note.gliff",
+      installCmd: ["omarchy-launch-floating-terminal-with-presentation", "omarchy", "pkg", "add", "gliff"],
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", root.scriptPath("gliff-config.sh")],
+      openCmd: ["bash", root.scriptPath("gliff-config.sh"), "--open"]
+    },
+    {
+      id: "hypr-rdp",
+      icon: "󰟀",
+      labelKey: "service.hyprRdp",
+      unit: "omareach-hypr-rdp.service",
+      kind: "user-transient",
+      noteKey: "note.hyprRdp",
+      installCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", root.scriptPath("hypr-rdp-install.sh")],
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", root.scriptPath("hypr-rdp-config.sh")]
+    },
+    {
+      id: "tunnel",
+      icon: "󰒍",
+      labelKey: "service.tunnel",
+      unit: "cloudflared.service",
+      kind: "system",
+      noteKey: "note.tunnel",
+      installCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", root.scriptPath("tunnel-install.sh")],
+      setupCmd: ["omarchy-launch-floating-terminal-with-presentation", "bash", root.scriptPath("tunnel-config.sh")]
     }
   ]
 
@@ -130,34 +200,57 @@ BarWidget {
     root.statsMap = map
   }
 
-  function logCommandFor(id) {
-    if (id === "ssh") return "journalctl -u sshd.service -n 80 --no-pager --output=short 2>&1 | tail -n 80"
-    if (id === "tailscale") return "journalctl -u tailscaled.service -n 80 --no-pager --output=short 2>&1 | tail -n 80"
-    if (id === "wayvnc") return "(journalctl --user -u omareach-wayvnc.service -n 80 --no-pager --output=short 2>&1; echo '---'; journalctl --user -u wayvnc.service -n 80 --no-pager --output=short 2>&1) | tail -n 80"
-    if (id === "rdp") return "journalctl -u xrdp.service -n 80 --no-pager --output=short 2>&1 | tail -n 80"
-    if (id === "rustdesk") return "(journalctl --user -u rustdesk.service -n 80 --no-pager --output=short 2>&1; echo '---'; journalctl -u rustdesk.service -n 80 --no-pager --output=short 2>&1) | tail -n 80"
-    return "echo 'No logs configured'"
+  function isLoginLine(line) {
+    var t = String(line).toLowerCase()
+    if (t.indexOf("failed") !== -1 || t.indexOf("error") !== -1 || t.indexOf("invalid") !== -1 || t.indexOf("denied") !== -1 || t.indexOf("needslogin") !== -1)
+      return false
+    return t.indexOf("accepted ") !== -1
+      || t.indexOf("ssh login:") !== -1
+      || t.indexOf("access granted") !== -1
+      || t.indexOf("session opened for user") !== -1
+      || t.indexOf("login successful") !== -1
+      || t.indexOf("new connection") !== -1
+      || t.indexOf("new client connected") !== -1
+      || t.indexOf("client connected") !== -1
+      || t.indexOf("logged in") !== -1
+      || t.indexOf("authenticated") !== -1
   }
 
-  function fullLogCommandFor(id) {
-    if (id === "ssh") return "journalctl -u sshd.service --no-pager --output=short | less +G"
-    if (id === "tailscale") return "journalctl -u tailscaled.service --no-pager --output=short | less +G"
-    if (id === "wayvnc") return "(journalctl --user -u omareach-wayvnc.service --no-pager --output=short; echo '---'; journalctl --user -u wayvnc.service --no-pager --output=short) | less +G"
-    if (id === "rdp") return "journalctl -u xrdp.service --no-pager --output=short | less +G"
-    if (id === "rustdesk") return "(journalctl --user -u rustdesk.service --no-pager --output=short; echo '---'; journalctl -u rustdesk.service --no-pager --output=short) | less +G"
-    return "echo 'No logs configured' | less"
+  function logLevel(line) {
+    var t = String(line).toLowerCase()
+    if (t.indexOf("error") !== -1 || t.indexOf("failed") !== -1 || t.indexOf("fatal") !== -1 || t.indexOf("critical") !== -1 || t.indexOf("denied") !== -1)
+      return "error"
+    if (t.indexOf("warn") !== -1 || t.indexOf("timeout") !== -1)
+      return "warn"
+    if (t.indexOf("start") !== -1 || t.indexOf("active") !== -1 || t.indexOf("listening") !== -1 || t.indexOf("connected") !== -1 || t.indexOf("accepted") !== -1)
+      return "ok"
+    if (t.indexOf("stop") !== -1 || t.indexOf("inactive") !== -1 || t.indexOf("disabled") !== -1)
+      return "muted"
+    return "normal"
   }
 
   function logLineColor(line) {
-    var t = String(line).toLowerCase()
-    if (t.indexOf("error") !== -1 || t.indexOf("failed") !== -1 || t.indexOf("fatal") !== -1 || t.indexOf("critical") !== -1)
-      return "#ff6b6b"
-    if (t.indexOf("warn") !== -1) return "#f2cc60"
-    if (t.indexOf("start") !== -1 || t.indexOf("active") !== -1 || t.indexOf("listening") !== -1 || t.indexOf("connected") !== -1)
-      return "#7ee787"
-    if (t.indexOf("stop") !== -1 || t.indexOf("inactive") !== -1 || t.indexOf("disabled") !== -1)
-      return Qt.alpha(Commons.Color.popups.text, 0.75)
+    if (root.isLoginLine(line)) return "#7ee787"
+    var lvl = root.logLevel(line)
+    if (lvl === "error") return "#ff6b6b"
+    if (lvl === "warn") return "#f2cc60"
+    if (lvl === "ok") return "#7ee787"
+    if (lvl === "muted") return Qt.alpha(Commons.Color.popups.text, 0.65)
     return Qt.alpha(Commons.Color.popups.text, 0.85)
+  }
+
+  function filteredLogLines() {
+    if (root.logFilter === "all") return root.logLines
+    var out = []
+    for (var i = 0; i < root.logLines.length; i++) {
+      var line = root.logLines[i]
+      if (root.logFilter === "login") {
+        if (root.isLoginLine(line)) out.push(line)
+      } else if (root.logLevel(line) === root.logFilter) {
+        out.push(line)
+      }
+    }
+    return out
   }
 
   function updateLogLines(raw) {
@@ -174,26 +267,69 @@ BarWidget {
     root.logLines = out
   }
 
+  function copyLogs(linesOverride) {
+    var lines = linesOverride || root.filteredLogLines()
+    if (!lines || lines.length === 0) return
+    Quickshell.execDetached(["wl-copy", lines.join("\n")])
+    root.logCopied = true
+    logCopiedTimer.restart()
+  }
+
   function refreshLogs() {
     if (logProc.running) return
     root.logLoading = true
     root.logText = ""
     root.logLines = []
-    logProc.command = ["bash", "-lc", root.logCommandFor(root.logServiceId)]
+    logProc.command = ["bash", root.logsScript, root.logServiceId, "200"]
     logProc.running = true
   }
 
   function openFullLog() {
-    root.runDetached(["omarchy-launch-floating-terminal-with-presentation", "bash", "-lc", root.fullLogCommandFor(root.logServiceId)])
+    root.runDetached(["omarchy-launch-floating-terminal-with-presentation", "bash", root.logsFullScript, root.logServiceId])
   }
 
-  onCurrentTabChanged: {
-    if (root.currentTab === 2) root.refreshLogs()
-    if (root.currentTab === 0) root.refresh()
+  function cycleV2Range() {
+    var idx = root.v2Ranges.indexOf(root.v2Range)
+    root.v2Range = root.v2Ranges[(idx + 1) % root.v2Ranges.length]
+    root.refreshDetails()
+  }
+
+  function refreshDetails() {
+    if (detailsProc.running) {
+      root.pendingDetailsRefresh = true
+      return
+    }
+    root.pendingDetailsRefresh = false
+    root.v2Loading = true
+    detailsProc.command = ["bash", root.detailsScript, root.v2ServiceId, root.v2Range]
+    detailsProc.running = true
+  }
+
+  function updateDetails(raw) {
+    try {
+      root.v2Details = JSON.parse(raw)
+    } catch (e) {
+    }
+  }
+
+  function v2ServiceObj() {
+    for (var i = 0; i < root.services.length; i++) {
+      if (root.services[i].id === root.v2ServiceId) return root.services[i]
+    }
+    return root.services[0]
+  }
+
+  onServicesOpenChanged: if (root.servicesOpen) root.refresh()
+  onLogsOpenChanged: if (root.logsOpen) root.refreshLogs()
+  onV2ServiceIdChanged: if (!root.subViewOpen) root.refreshDetails()
+  onLogServiceIdChanged: if (root.logsOpen) root.refreshLogs()
+  onPopupOpenChanged: {
+    if (root.popupOpen) {
+      if (root.reachService) root.reachService.syncPowerState()
+      if (!root.subViewOpen) root.refreshDetails()
+    }
     refreshTimer.restart()
   }
-  onLogServiceIdChanged: if (root.currentTab === 2) root.refreshLogs()
-  onPopupOpenChanged: refreshTimer.restart()
 
   function updateStatus(raw) {
     var map = {}
@@ -217,13 +353,17 @@ BarWidget {
     Quickshell.execDetached(cmd)
   }
 
-  function runPkexec(cmdArray, reason) {
-    var cmd = cmdArray.map(function(part) {
-      return "'" + String(part).replace(/'/g, "'\\''") + "'"
-    }).join(" ")
-    var reasonArg = String(reason).replace(/'/g, "'\\''")
-    var script = "cmd=(" + cmd + "); omarchy-shell -q omarchy.polkit expect \"${cmd[*]}\" '" + reasonArg + "'; pkexec \"${cmd[@]}\""
-    Quickshell.execDetached(["bash", "-lc", script])
+  function toggleMaster() {
+    var enable = !root.masterEnabled
+    if (root.reachService) {
+      root.reachService.setMasterEnabled(enable)
+    } else if (!fallbackPowerProc.running) {
+      root.fallbackBusy = true
+      root.fallbackPaused = !enable
+      fallbackPowerProc.command = ["bash", root.scriptPath("power-control.sh"), enable ? "on" : "off"]
+      fallbackPowerProc.running = true
+    }
+    root.refreshLater()
   }
 
   function toggleService(svc) {
@@ -237,28 +377,11 @@ BarWidget {
     var count = 0
     for (var k in optimistic) if (optimistic[k] && optimistic[k].active === "active") count++
     root.activeCount = count
-    if (svc.id === "wayvnc") {
-      if (st.active === "active") {
-        runDetached(["bash", "-lc", "systemctl --user stop omareach-wayvnc >/dev/null 2>&1 || pkill -x wayvnc || true"])
-      } else {
-        runDetached(["bash", "-lc", "mkdir -p ~/.config/wayvnc && [ -f ~/.config/wayvnc/config ] || printf 'address=127.0.0.1\\nport=5900\\nenable_auth=false\\n' > ~/.config/wayvnc/config; if [ -f ~/.config/systemd/user/omareach-wayvnc.service ]; then systemctl --user start omareach-wayvnc.service >/dev/null 2>&1; else systemd-run --user --unit=omareach-wayvnc --collect --quiet wayvnc >/dev/null 2>&1 & fi"])
-      }
-      root.refreshLater()
-      return
+    if (root.reachService) {
+      root.reachService.controlService(svc.id, action)
+    } else {
+      runDetached(["bash", root.serviceControlScript, svc.id, action])
     }
-    if (svc.id === "rustdesk") {
-      if (st.active === "active") {
-        runDetached(["bash", "-lc", "systemctl --user stop rustdesk >/dev/null 2>&1 || pkill -x rustdesk || true"])
-      } else {
-        runDetached(["bash", "-lc", "command -v rustdesk >/dev/null && rustdesk >/dev/null 2>&1 &"])
-      }
-      root.refreshLater()
-      return
-    }
-    var reason = st.active === "active"
-      ? "OmaReach needs to stop " + svc.unit
-      : "OmaReach needs to start " + svc.unit
-    runPkexec(["systemctl", action, svc.unit], reason)
     root.refreshLater()
   }
 
@@ -270,28 +393,12 @@ BarWidget {
     if (!optimistic[svc.id]) optimistic[svc.id] = { id: svc.id, installed: true, enabled: "unknown", active: "inactive" }
     optimistic[svc.id].enabled = enabling ? "enabled" : "disabled"
     root.statusMap = optimistic
-
-    if (svc.id === "wayvnc") {
-      var cmd = enabling
-        ? "mkdir -p ~/.config/systemd/user && cat > ~/.config/systemd/user/omareach-wayvnc.service << 'UNIT'\n[Unit]\nDescription=OmaReach WayVNC\nAfter=graphical-session.target\n\n[Service]\nExecStart=/usr/bin/wayvnc\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\nUNIT\nsystemctl --user stop omareach-wayvnc.service >/dev/null 2>&1 || true; systemctl --user reset-failed omareach-wayvnc.service >/dev/null 2>&1 || true; systemctl --user daemon-reload && systemctl --user enable omareach-wayvnc.service"
-        : "systemctl --user disable omareach-wayvnc.service >/dev/null 2>&1 || true"
-      runDetached(["bash", "-lc", cmd])
-      root.refreshLater()
-      return
-    }
-
-    if (svc.id === "rustdesk") {
-      var rcmd = enabling
-        ? "systemctl --user enable rustdesk.service >/dev/null 2>&1 || pkexec systemctl enable rustdesk.service"
-        : "systemctl --user disable rustdesk.service >/dev/null 2>&1 || pkexec systemctl disable rustdesk.service"
-      runDetached(["bash", "-lc", rcmd])
-      root.refreshLater()
-      return
-    }
-
     var action = enabling ? "enable" : "disable"
-    var reason = enabling ? "OmaReach needs to enable " + svc.unit : "OmaReach needs to disable " + svc.unit
-    runPkexec(["systemctl", action, svc.unit], reason)
+    if (root.reachService) {
+      root.reachService.controlService(svc.id, action)
+    } else {
+      runDetached(["bash", root.serviceControlScript, svc.id, action])
+    }
     root.refreshLater()
   }
 
@@ -312,7 +419,10 @@ BarWidget {
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
-  Component.onCompleted: refresh()
+  Component.onCompleted: {
+    refresh()
+    refreshDetails()
+  }
 
   Process {
     id: checkProc
@@ -336,7 +446,7 @@ BarWidget {
 
   Process {
     id: logProc
-    command: ["bash", "-lc", "echo"]
+    command: ["true"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.updateLogLines(text)
@@ -344,12 +454,46 @@ BarWidget {
     onExited: function() { root.logLoading = false }
   }
 
+  Connections {
+    target: root.reachService
+    function onStateUpdated() { root.refresh() }
+  }
+
+  Process {
+    id: fallbackPowerProc
+    command: ["true"]
+    onExited: function() {
+      root.fallbackBusy = false
+      root.refresh()
+    }
+  }
+
+  Process {
+    id: detailsProc
+    command: ["true"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.updateDetails(text)
+    }
+    onExited: function() {
+      root.v2Loading = false
+      if (root.pendingDetailsRefresh) root.refreshDetails()
+    }
+  }
+
   Timer {
     id: refreshTimer
-    interval: (root.popupOpen && root.currentTab === 0) ? 3000 : 60000
+    interval: (root.popupOpen && !root.subViewOpen) ? 3000 : 60000
     running: true
     repeat: true
-    onTriggered: root.refresh()
+    onTriggered: {
+      root.refresh()
+      if (root.popupOpen && !root.subViewOpen) {
+        var longRange = (root.v2Range === "7d" || root.v2Range === "30d" || root.v2Range === "6m" || root.v2Range === "1y")
+        root.detailsPollTick = (root.detailsPollTick + 1) % 10
+        if (!longRange || root.detailsPollTick === 0) root.refreshDetails()
+      }
+    }
   }
 
   Timer {
@@ -357,6 +501,13 @@ BarWidget {
     interval: 1500
     repeat: false
     onTriggered: root.refresh()
+  }
+
+  Timer {
+    id: logCopiedTimer
+    interval: 1500
+    repeat: false
+    onTriggered: root.logCopied = false
   }
 
   BarIconButton {
@@ -370,12 +521,14 @@ BarWidget {
     onPressed: function(mouseButton) {
       if (mouseButton === Qt.RightButton) {
         root.refresh()
-        if (root.currentTab === 2) root.refreshLogs()
+        if (!root.subViewOpen) root.refreshDetails()
+        if (root.logsOpen) root.refreshLogs()
       } else {
         root.popupOpen = !root.popupOpen
         if (root.popupOpen) {
           root.refresh()
-          if (root.currentTab === 2) root.refreshLogs()
+          if (!root.subViewOpen) root.refreshDetails()
+          if (root.logsOpen) root.refreshLogs()
         }
       }
     }
@@ -387,7 +540,7 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(420))
+    contentWidth: popup.fittedContentWidth(Style.space(820))
     contentHeight: popup.fittedContentHeight(contentColumn.implicitHeight)
 
     Column {
@@ -399,7 +552,7 @@ BarWidget {
         id: hero
         width: parent.width
         title: strings.t("title")
-        meta: root.activeCount > 0 ? (root.activeCount + "/" + root.services.length + " " + strings.t("active")) : strings.t("noActive")
+        meta: strings.t("subtitle")
         foreground: Commons.Color.popups.text
         fontFamily: Style.font.family
         iconOpacity: root.activeCount > 0 ? 1.0 : 0.5
@@ -413,33 +566,62 @@ BarWidget {
           }
         }
         trailingControl: Component {
-          Item {
-            id: refreshBtn
-            implicitWidth: refreshIcon.implicitWidth + Style.space(8)
-            implicitHeight: refreshIcon.implicitHeight + Style.space(8)
+          RowLayout {
+            spacing: Style.space(6)
 
-            Text {
-              id: refreshIcon
-              anchors.centerIn: parent
-              textFormat: Text.PlainText
-              text: "󰑐"
-              color: refreshMouse.containsMouse ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.7)
-              font.family: Style.font.family
-              font.pixelSize: Style.font.subtitle
-            }
-
-            MouseArea {
-              id: refreshMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: root.refresh()
-            }
-
-            PanelToolTip {
-              visible: refreshMouse.containsMouse
-              text: strings.t("refresh")
+            PanelActionButton {
+              iconText: "󰌱"
+              tooltipText: strings.t("tab.logs")
+              foreground: Commons.Color.popups.text
               fontFamily: Style.font.family
+              fontSize: Style.font.subtitle * 1.3
+              Layout.alignment: Qt.AlignVCenter
+              onClicked: {
+                root.logsOpen = !root.logsOpen
+                if (root.logsOpen) root.servicesOpen = false
+              }
+            }
+
+            PanelActionButton {
+              iconText: "󰒓"
+              tooltipText: strings.t("tab.config")
+              foreground: Commons.Color.popups.text
+              fontFamily: Style.font.family
+              fontSize: Style.font.subtitle * 1.3
+              Layout.alignment: Qt.AlignVCenter
+              onClicked: {
+                root.servicesOpen = !root.servicesOpen
+                if (root.servicesOpen) root.logsOpen = false
+              }
+            }
+
+            PanelActionButton {
+              iconText: "󰑐"
+              tooltipText: strings.t("refresh")
+              foreground: Commons.Color.popups.text
+              fontFamily: Style.font.family
+              fontSize: Style.font.subtitle * 1.3
+              Layout.alignment: Qt.AlignVCenter
+              onClicked: {
+                root.refresh()
+                if (!root.subViewOpen) root.refreshDetails()
+                if (root.logsOpen) root.refreshLogs()
+              }
+            }
+
+            ToggleSwitch {
+              id: masterSwitch
+              checked: root.masterEnabled
+              busy: root.masterBusy
+              foreground: Commons.Color.popups.text
+              Layout.alignment: Qt.AlignVCenter
+              onToggled: root.toggleMaster()
+
+              PanelToolTip {
+                visible: masterSwitch.containsMouse
+                text: root.masterEnabled ? strings.t("master.disable") : strings.t("master.enable")
+                fontFamily: Style.font.family
+              }
             }
           }
         }
@@ -449,598 +631,94 @@ BarWidget {
         foreground: Commons.Color.popups.text
       }
 
+      RowLayout {
+        visible: root.subViewOpen
+        width: parent.width
+        spacing: Style.space(8)
+
+        Button {
+          text: "← " + strings.t("back")
+          fontSize: Style.font.bodySmall
+          foreground: Commons.Color.popups.text
+          fontFamily: Style.font.family
+          horizontalPadding: Style.spacing.controlPaddingX
+          verticalPadding: Style.spacing.controlPaddingY
+          bordered: true
+          onClicked: {
+            root.servicesOpen = false
+            root.logsOpen = false
+          }
+        }
+
+        Text {
+          textFormat: Text.PlainText
+          text: root.logsOpen ? strings.t("tab.logs") : strings.t("tab.config")
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.subtitle
+          font.bold: true
+          Layout.fillWidth: true
+          elide: Text.ElideRight
+        }
+      }
+
+      /*
+      // Dashboard v1 tab switcher disabled (Dashboard v2 is now the main view).
       Row {
-        spacing: Style.space(16)
-
-        Text {
-          textFormat: Text.PlainText
-          text: strings.t("tab.dashboard")
-          color: root.currentTab === 0 ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.55)
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
-          font.bold: root.currentTab === 0
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.currentTab = 0
-          }
-        }
-
-        Text {
-          textFormat: Text.PlainText
-          text: strings.t("tab.config")
-          color: root.currentTab === 1 ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.55)
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
-          font.bold: root.currentTab === 1
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.currentTab = 1
-          }
-        }
-
-        Text {
-          textFormat: Text.PlainText
-          text: strings.t("tab.logs")
-          color: root.currentTab === 2 ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.55)
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
-          font.bold: root.currentTab === 2
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.currentTab = 2
-          }
-        }
-      }
-
-      Column {
-        visible: root.currentTab === 0
+        id: tabRow
+        visible: !root.subViewOpen
         width: parent.width
-        spacing: Style.space(10)
-
-        Rectangle {
-          width: parent.width
-          height: summaryRow.implicitHeight + Style.space(20)
-          radius: Style.space(10)
-          color: Qt.alpha(Commons.Color.popups.text, 0.06)
-          border.width: 1
-          border.color: Qt.alpha(Commons.Color.popups.text, 0.08)
-
-          Row {
-            id: summaryRow
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.margins: Style.space(12)
-            spacing: Style.space(10)
-
-            Item {
-              width: chartIcon.implicitWidth
-              height: summaryTextCol.implicitHeight
-              Text {
-                id: chartIcon
-                anchors.centerIn: parent
-                textFormat: Text.PlainText
-                text: "󰄨"
-                color: Commons.Color.popups.text
-                font.family: Style.font.family
-                font.pixelSize: Style.font.subtitle
-              }
-            }
-
-            Column {
-              id: summaryTextCol
-              width: parent.width - chartIcon.implicitWidth - chevronText.implicitWidth - Style.space(20)
-              spacing: Style.space(4)
-
-              Text {
-                textFormat: Text.PlainText
-                text: strings.t("summary")
-                color: Qt.alpha(Commons.Color.popups.text, 0.65)
-                font.family: Style.font.family
-                font.pixelSize: Style.font.bodySmall
-              }
-
-              Text {
-                textFormat: Text.PlainText
-                text: root.activeCount > 0 ? String(root.activeCount) + " / " + String(root.services.length) : strings.t("noActive")
-                color: Commons.Color.popups.text
-                font.family: Style.font.family
-                font.pixelSize: Style.font.subtitle
-                font.bold: true
-              }
-
-              Rectangle {
-                width: parent.width
-                height: Style.space(4)
-                radius: Style.space(2)
-                color: Qt.alpha(Commons.Color.popups.text, 0.10)
-
-                Rectangle {
-                  width: root.services.length > 0 ? parent.width * (root.activeCount / root.services.length) : 0
-                  height: parent.height
-                  radius: parent.radius
-                  color: Commons.Color.popups.text
-                  opacity: 0.85
-                }
-              }
-            }
-
-            Item {
-              width: chevronText.implicitWidth
-              height: summaryTextCol.implicitHeight
-              Text {
-                id: chevronText
-                anchors.centerIn: parent
-                textFormat: Text.PlainText
-                text: root.dashboardExpanded ? "▾" : "▸"
-                color: Qt.alpha(Commons.Color.popups.text, 0.65)
-                font.family: Style.font.family
-                font.pixelSize: Style.font.body
-              }
-            }
-          }
-
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.dashboardExpanded = !root.dashboardExpanded
-          }
-        }
+        spacing: Style.space(6)
+        readonly property real cellWidth: (width - spacing) / 2
 
         Repeater {
-          model: root.services
-          delegate: Rectangle {
+          model: [
+            { index: 0, label: strings.t("tab.dashboard") },
+            { index: 1, label: strings.t("tab.dashboardV2") }
+          ]
+          delegate: Button {
             required property var modelData
-            visible: root.dashboardExpanded
-            width: contentColumn.width
-            height: statCol.implicitHeight + Style.space(20)
-            radius: Style.space(10)
-            color: Qt.alpha(Commons.Color.popups.text, svcActive ? 0.08 : 0.03)
-            border.width: 1
-            border.color: Qt.alpha(Commons.Color.popups.text, svcActive ? 0.12 : 0.06)
-
-            property var st: root.serviceState(modelData.id)
-            property var stats: root.serviceStats(modelData.id)
-            property bool svcActive: st.active === "active"
-
-            Column {
-              id: statCol
-              anchors.left: parent.left
-              anchors.right: parent.right
-              anchors.verticalCenter: parent.verticalCenter
-              anchors.margins: Style.space(12)
-              spacing: Style.space(8)
-
-              Row {
-                width: parent.width
-                spacing: Style.space(8)
-
-                Text {
-                  id: svcIcon2
-                  textFormat: Text.PlainText
-                  text: modelData.icon || "󰒍"
-                  color: svcActive ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.45)
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.body
-                }
-
-                Column {
-                  width: parent.width - svcIcon2.implicitWidth - statControl.implicitWidth - Style.space(16)
-                  spacing: Style.space(1)
-
-                  Text {
-                    textFormat: Text.PlainText
-                    text: strings.t(modelData.labelKey)
-                    color: Commons.Color.popups.text
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.body
-                    font.bold: true
-                    elide: Text.ElideRight
-                    width: parent.width
-                  }
-
-                  Text {
-                    textFormat: Text.PlainText
-                    text: root.statusText(modelData)
-                    color: Qt.alpha(Commons.Color.popups.text, 0.65)
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.bodySmall
-                    elide: Text.ElideRight
-                    width: parent.width
-                  }
-                }
-
-                Item {
-                  id: statControl
-                  implicitWidth: st.installed ? svcToggle.implicitWidth : installAction.implicitWidth
-                  implicitHeight: Math.max(svcToggle.implicitHeight, installAction.implicitHeight)
-
-                  ToggleSwitch {
-                    id: svcToggle
-                    visible: st.installed
-                    checked: svcActive
-                    trackHeight: Style.space(16)
-                    foreground: Commons.Color.popups.text
-                    onToggled: {
-                      root.toggleService(modelData)
-                      root.refreshLater()
-                    }
-                  }
-
-                  Text {
-                    id: installAction
-                    visible: !st.installed
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: strings.t("install")
-                    color: Commons.Color.popups.text
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.bodySmall
-                    opacity: modelData.installCmd ? 1 : 0.4
-                    MouseArea {
-                      anchors.fill: parent
-                      cursorShape: Qt.PointingHandCursor
-                      enabled: !!modelData.installCmd
-                      onClicked: {
-                        if (modelData.installCmd) root.runDetached(modelData.installCmd)
-                        root.refreshLater()
-                      }
-                    }
-                  }
-                }
-              }
-
-              Grid {
-                width: parent.width
-                columns: 2
-                columnSpacing: Style.space(12)
-                rowSpacing: Style.space(6)
-
-                Column {
-                  width: (parent.width - Style.space(12)) / 2
-                  spacing: Style.space(1)
-                  Text { textFormat: Text.PlainText; text: strings.t("stats.uptime"); color: Qt.alpha(Commons.Color.popups.text, 0.6); font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
-                  Text {
-                    id: uptimeValue
-                    textFormat: Text.PlainText
-                    text: {
-                      if (uptimeHover.containsMouse && stats.uptimeSince && String(stats.uptimeSince).length > 0)
-                        return String(stats.uptimeSince)
-                      if (stats.uptime && String(stats.uptime).length > 0)
-                        return String(stats.uptime)
-                      return strings.t("stats.none")
-                    }
-                    color: Commons.Color.popups.text
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.bodySmall
-                    wrapMode: Text.WrapAnywhere
-                    width: parent.width
-                    MouseArea {
-                      id: uptimeHover
-                      anchors.fill: parent
-                      hoverEnabled: true
-                      acceptedButtons: Qt.NoButton
-                    }
-                  }
-                }
-
-                Column {
-                  width: (parent.width - Style.space(12)) / 2
-                  spacing: Style.space(1)
-                  Text { textFormat: Text.PlainText; text: strings.t("stats.active"); color: Qt.alpha(Commons.Color.popups.text, 0.6); font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
-                  Text { textFormat: Text.PlainText; text: (stats.activeConnections !== undefined && String(stats.activeConnections) !== "") ? String(stats.activeConnections) : strings.t("stats.none"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall; width: parent.width }
-                }
-
-                Column {
-                  width: (parent.width - Style.space(12)) / 2
-                  spacing: Style.space(1)
-                  Text { textFormat: Text.PlainText; text: strings.t("stats.total"); color: Qt.alpha(Commons.Color.popups.text, 0.6); font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
-                  Text { textFormat: Text.PlainText; text: (stats.totalConnections !== undefined && String(stats.totalConnections) !== "") ? String(stats.totalConnections) : strings.t("stats.none"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall; width: parent.width }
-                }
-
-                Column {
-                  width: (parent.width - Style.space(12)) / 2
-                  spacing: Style.space(1)
-                  Text { textFormat: Text.PlainText; text: strings.t("stats.extra"); color: Qt.alpha(Commons.Color.popups.text, 0.6); font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
-                  Text { textFormat: Text.PlainText; text: (stats.extra && String(stats.extra).length > 0) ? String(stats.extra) : strings.t("stats.none"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall; wrapMode: Text.WrapAnywhere; width: parent.width }
-                }
-              }
-            }
+            width: tabRow.cellWidth
+            text: modelData.label
+            fontSize: Style.font.bodySmall
+            foreground: Commons.Color.popups.text
+            fontFamily: Style.font.family
+            horizontalPadding: Style.spacing.controlPaddingX
+            verticalPadding: Style.spacing.controlPaddingY + Style.space(2)
+            bordered: true
+            active: root.currentTab === modelData.index
+            onClicked: root.currentTab = modelData.index
           }
         }
       }
 
-      Column {
-        visible: root.currentTab === 1
+      DashboardOldView {
+        visible: !root.subViewOpen && root.currentTab === 0
         width: parent.width
-        spacing: Style.space(10)
+        root: root
+        strings: strings
+      }
+      */
 
-        Repeater {
-          model: root.services
-          delegate: Column {
-            required property var modelData
-            width: contentColumn.width
-            spacing: Style.space(4)
-
-            property var st: root.serviceState(modelData.id)
-            property bool installed: st.installed
-            property bool svcActive: st.active === "active"
-
-            Row {
-              width: parent.width
-              spacing: Style.space(8)
-
-              Text {
-                id: cfgIcon
-                textFormat: Text.PlainText
-                text: modelData.icon || "󰒍"
-                color: svcActive ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.55)
-                font.family: Style.font.family
-                font.pixelSize: Style.font.body
-              }
-
-              Text {
-                textFormat: Text.PlainText
-                text: strings.t(modelData.labelKey)
-                color: Commons.Color.popups.text
-                font.family: Style.font.family
-                font.pixelSize: Style.font.body
-                font.bold: true
-                width: parent.width - cfgIcon.implicitWidth - cfgStatus.implicitWidth - Style.space(16)
-                elide: Text.ElideRight
-              }
-
-              Text {
-                id: cfgStatus
-                textFormat: Text.PlainText
-                text: root.statusText(modelData)
-                color: svcActive ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.65)
-                font.family: Style.font.family
-                font.pixelSize: Style.font.bodySmall
-              }
-            }
-
-            Text {
-              visible: modelData.noteKey !== ""
-              textFormat: Text.PlainText
-              text: modelData.noteKey !== "" ? strings.t(modelData.noteKey) : ""
-              color: Qt.alpha(Commons.Color.popups.text, 0.65)
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
-              wrapMode: Text.WordWrap
-              width: parent.width
-            }
-
-            Row {
-              visible: installed
-              width: parent.width
-              spacing: Style.space(8)
-
-              Text {
-                textFormat: Text.PlainText
-                text: strings.t("autostart")
-                color: Qt.alpha(Commons.Color.popups.text, 0.75)
-                font.family: Style.font.family
-                font.pixelSize: Style.font.bodySmall
-                width: parent.width - cfgAutostart.implicitWidth - Style.space(8)
-                elide: Text.ElideRight
-              }
-
-              ToggleSwitch {
-                id: cfgAutostart
-                checked: st.enabled === "enabled"
-                trackHeight: Style.space(16)
-                foreground: Commons.Color.popups.text
-                onToggled: {
-                  root.toggleAutostart(modelData)
-                  root.refreshLater()
-                }
-              }
-            }
-
-            Row {
-              spacing: Style.space(12)
-
-              Item {
-                implicitWidth: installed ? cfgToggle.implicitWidth : cfgInstall.implicitWidth
-                implicitHeight: Math.max(cfgToggle.implicitHeight, cfgInstall.implicitHeight)
-
-                ToggleSwitch {
-                  id: cfgToggle
-                  visible: installed
-                  checked: svcActive
-                  trackHeight: Style.space(16)
-                  foreground: Commons.Color.popups.text
-                  onToggled: {
-                    root.toggleService(modelData)
-                    root.refreshLater()
-                  }
-                }
-
-                Text {
-                  id: cfgInstall
-                  visible: !installed
-                  anchors.verticalCenter: parent.verticalCenter
-                  textFormat: Text.PlainText
-                  text: strings.t("install")
-                  color: Commons.Color.popups.text
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.bodySmall
-                  opacity: modelData.installCmd ? 1 : 0.4
-                  MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    enabled: !!modelData.installCmd
-                    onClicked: {
-                      if (modelData.installCmd) root.runDetached(modelData.installCmd)
-                      root.refreshLater()
-                    }
-                  }
-                }
-              }
-
-              Text {
-                visible: !!modelData.setupCmd
-                textFormat: Text.PlainText
-                text: strings.t("setup")
-                color: Qt.alpha(Commons.Color.popups.text, 0.65)
-                font.family: Style.font.family
-                font.pixelSize: Style.font.bodySmall
-
-                MouseArea {
-                  anchors.fill: parent
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: root.runDetached(modelData.setupCmd)
-                }
-              }
-
-              Text {
-                visible: !!modelData.removeCmd
-                textFormat: Text.PlainText
-                text: strings.t("remove")
-                color: Qt.alpha(Commons.Color.popups.text, 0.65)
-                font.family: Style.font.family
-                font.pixelSize: Style.font.bodySmall
-
-                MouseArea {
-                  anchors.fill: parent
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: root.runDetached(modelData.removeCmd)
-                }
-              }
-
-              Text {
-                visible: !!modelData.openCmd && installed
-                textFormat: Text.PlainText
-                text: strings.t("open")
-                color: Qt.alpha(Commons.Color.popups.text, 0.65)
-                font.family: Style.font.family
-                font.pixelSize: Style.font.bodySmall
-
-                MouseArea {
-                  anchors.fill: parent
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: root.runDetached(modelData.openCmd)
-                }
-              }
-            }
-
-            Rectangle {
-              width: parent.width
-              height: 1
-              color: Qt.alpha(Commons.Color.popups.text, 0.08)
-            }
-          }
-        }
+      DashboardView {
+        visible: !root.subViewOpen
+        width: parent.width
+        root: root
+        strings: strings
       }
 
-      Column {
-        visible: root.currentTab === 2
+      ServicesView {
+        visible: root.servicesOpen
         width: parent.width
-        spacing: Style.space(10)
+        root: root
+        strings: strings
+      }
 
-        Flow {
-          width: parent.width
-          spacing: Style.space(10)
-
-          Repeater {
-            model: root.services
-            delegate: Text {
-              required property var modelData
-              textFormat: Text.PlainText
-              text: strings.t(modelData.labelKey)
-              color: root.logServiceId === modelData.id ? Commons.Color.popups.text : Qt.alpha(Commons.Color.popups.text, 0.55)
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
-              font.bold: root.logServiceId === modelData.id
-              MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.logServiceId = modelData.id
-              }
-            }
-          }
-
-          Text {
-            textFormat: Text.PlainText
-            text: strings.t("refresh")
-            color: Qt.alpha(Commons.Color.popups.text, 0.65)
-            font.family: Style.font.family
-            font.pixelSize: Style.font.bodySmall
-            MouseArea {
-              anchors.fill: parent
-              cursorShape: Qt.PointingHandCursor
-              onClicked: root.refreshLogs()
-            }
-          }
-
-          Text {
-            textFormat: Text.PlainText
-            text: strings.t("logs.openFull")
-            color: Qt.alpha(Commons.Color.popups.text, 0.65)
-            font.family: Style.font.family
-            font.pixelSize: Style.font.bodySmall
-            MouseArea {
-              anchors.fill: parent
-              cursorShape: Qt.PointingHandCursor
-              onClicked: root.openFullLog()
-            }
-          }
-        }
-
-        Rectangle {
-          width: parent.width
-          height: Style.space(260)
-          radius: Style.space(8)
-          color: Qt.alpha(Commons.Color.popups.text, 0.04)
-          border.width: 1
-          border.color: Qt.alpha(Commons.Color.popups.text, 0.08)
-          clip: true
-
-          Flickable {
-            id: logFlick
-            anchors.fill: parent
-            anchors.margins: Style.space(10)
-            contentWidth: width
-            contentHeight: logContent.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-
-            Column {
-              id: logContent
-              width: logFlick.width
-              spacing: Style.space(2)
-
-              Text {
-                visible: root.logLoading || root.logLines.length === 0
-                textFormat: Text.PlainText
-                text: root.logLoading ? strings.t("logs.loading") : strings.t("logs.empty")
-                color: Qt.alpha(Commons.Color.popups.text, 0.65)
-                font.family: Style.font.family
-                font.pixelSize: Style.font.bodySmall
-                wrapMode: Text.WrapAnywhere
-                width: parent.width
-              }
-
-              Repeater {
-                model: root.logLoading ? [] : root.logLines
-                delegate: Text {
-                  required property var modelData
-                  width: logContent.width
-                  textFormat: Text.PlainText
-                  text: String(modelData)
-                  color: root.logLineColor(modelData)
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.bodySmall
-                  wrapMode: Text.WrapAnywhere
-                }
-              }
-            }
-          }
-        }
+      LogsView {
+        visible: root.logsOpen
+        width: parent.width
+        root: root
+        strings: strings
       }
     }
   }

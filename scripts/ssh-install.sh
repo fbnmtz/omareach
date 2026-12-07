@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Instala OpenSSH (se necessário) para acesso remoto via SSH.
+# Install OpenSSH (if needed) for remote SSH access.
 omarchy pkg add openssh
 echo
-echo "OpenSSH instalado. Execute ssh-setup.sh para configurar o sshd."
+echo "OpenSSH installed. Run ssh-setup.sh to configure sshd."
