@@ -2,7 +2,7 @@
 
 All notable changes to **OmaReach** are documented in this file.
 
-## [0.2.0] - 2026-12-07
+## [0.2.1] - 2026-12-07
 
 ### Added
 - **Background service & Master Toggle (`Service.qml`, `scripts/power-control.sh`):** Header master switch that pauses all active services and restores only previously active services when re-enabled.
